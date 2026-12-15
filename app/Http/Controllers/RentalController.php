@@ -15,6 +15,7 @@ use App\Repositories\BicycleRepositoryInterface;
 use App\Services\RentalService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Gate;
 use Illuminate\View\View;
 
 class RentalController extends Controller
@@ -31,6 +32,11 @@ class RentalController extends Controller
     {
         $status = $request->string('status')->toString();
         $query = Rental::query()->with(['rentable', 'client']);
+
+        // Обычный пользователь видит только аренды своего клиентского профиля.
+        if (! $request->user()->isAdmin()) {
+            $query->where('client_id', $request->user()->client?->id ?? 0);
+        }
 
         if ($status === 'active') {
             $query->active();
@@ -78,8 +84,10 @@ class RentalController extends Controller
         return redirect()->route('rentals.show', $rental)->with('success', 'Аренда оформлена.');
     }
 
-    public function show(Rental $rental): View
+    public function show(Request $request, Rental $rental): View
     {
+        Gate::authorize('view-rental', $rental);
+
         $rental->load(['rentable', 'client']);
 
         return view('rentals.show', [

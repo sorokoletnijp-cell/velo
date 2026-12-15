@@ -11,8 +11,12 @@
         <nav class="tabs" aria-label="Разделы">
             <a class="tab {{ request()->routeIs('dashboard') ? 'is-active' : '' }}" href="{{ route('dashboard') }}">Обзор</a>
             <a class="tab {{ request()->routeIs('bicycles.*') ? 'is-active' : '' }}" href="{{ route('bicycles.index') }}">Каталог</a>
-            <a class="tab {{ request()->routeIs('clients.*') ? 'is-active' : '' }}" href="{{ route('clients.index') }}">Клиенты</a>
-            <a class="tab {{ request()->routeIs('rentals.*') ? 'is-active' : '' }}" href="{{ route('rentals.index') }}">Аренды</a>
+            @can('manage-clients')
+                <a class="tab {{ request()->routeIs('clients.*') ? 'is-active' : '' }}" href="{{ route('clients.index') }}">Клиенты</a>
+            @endcan
+            <a class="tab {{ request()->routeIs('rentals.*') ? 'is-active' : '' }}" href="{{ route('rentals.index') }}">
+                @can('manage-rentals') Аренды @else Мои аренды @endcan
+            </a>
             @can('manage-users')
                 <a class="tab {{ request()->routeIs('admin.*') ? 'is-active' : '' }}" href="{{ route('admin.users.index') }}">Пользователи</a>
             @endcan

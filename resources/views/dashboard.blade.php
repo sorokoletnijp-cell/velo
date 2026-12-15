@@ -7,10 +7,11 @@
         <div>
             <h2>Обзор проката</h2>
             <p>
-                Ключевые показатели и последние операции.
-                @cannot('manage-rentals')
-                    <strong>Режим просмотра:</strong> оформление и возврат аренд доступны только администратору.
-                @endcannot
+                @if ($isAdmin)
+                    Ключевые показатели и последние операции.
+                @else
+                    <strong>Мои аренды:</strong> здесь показана только ваша история аренд. Оформление и возврат выполняет администратор.
+                @endif
             </p>
         </div>
         <div class="toolbar">
@@ -39,13 +40,15 @@
             <strong>{{ $stats['maintenance'] }}</strong>
             <small>требуют внимания</small>
         </div>
-        <div class="stat-card">
-            <span>Клиенты</span>
-            <strong>{{ $stats['clients'] }}</strong>
-            <small>в базе проката</small>
-        </div>
+        @if ($isAdmin)
+            <div class="stat-card">
+                <span>Клиенты</span>
+                <strong>{{ $stats['clients'] }}</strong>
+                <small>в базе проката</small>
+            </div>
+        @endif
         <div class="stat-card stat-card--accent">
-            <span>Выручка</span>
+            <span>{{ $isAdmin ? 'Выручка' : 'Сумма моих аренд' }}</span>
             <strong>{{ number_format($stats['revenue'], 0, ',', ' ') }} ₽</strong>
             <small>по закрытым арендам</small>
         </div>
@@ -53,8 +56,8 @@
 
     <section class="panel">
         <div class="panel__head">
-            <h3>Последние аренды</h3>
-            <a href="{{ route('rentals.index') }}">Все аренды →</a>
+            <h3>{{ $isAdmin ? 'Последние аренды' : 'Мои аренды' }}</h3>
+            <a href="{{ route('rentals.index') }}">{{ $isAdmin ? 'Все аренды' : 'Мои аренды' }} →</a>
         </div>
         @if ($recent->isEmpty())
             <p class="empty">Аренд пока нет.</p>

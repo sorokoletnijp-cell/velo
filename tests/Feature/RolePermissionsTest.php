@@ -15,67 +15,117 @@ class RolePermissionsTest extends TestCase
 {
     use RefreshDatabase;
 
-    private function regularUser(): User
+    private function admin(): User
     {
-        return User::factory()->create(['role' => 'user']);
+        return User::factory()->create(['role' => 'admin']);
     }
 
-    private function makeRental(): Rental
+    private function regularUser(string $phone = '+7 999 000-00-01'): User
     {
-        $admin = User::factory()->create(['role' => 'admin']);
-        $client = Client::factory()->create();
-        $bike = CityBike::factory()->create();
+        $user = User::factory()->create([
+            'role' => 'user',
+            'name' => 'Анна Пользователь',
+        ]);
 
+        $user->client()->create([
+            'full_name' => $user->name,
+            'phone' => $phone,
+            'tier' => 'standard',
+        ]);
+
+        return $user->load('client');
+    }
+
+    private function issueRental(User $admin, Client $client, CityBike $bike): Rental
+    {
         $this->actingAs($admin)->post(route('rentals.store'), [
             'client_id' => $client->id,
             'bicycle_id' => $bike->id,
             'hours' => 2,
         ])->assertRedirect();
 
-        return Rental::query()->firstOrFail();
+        return Rental::query()->latest('id')->firstOrFail();
     }
 
     public function test_regular_user_sees_read_only_pages_without_admin_controls(): void
     {
         $user = $this->regularUser();
-        $client = Client::factory()->create();
-        CityBike::factory()->create();
-        $rental = $this->makeRental();
+        $admin = $this->admin();
+        $bike = CityBike::factory()->create();
+        $rental = $this->issueRental($admin, $user->client, $bike);
 
         $this->actingAs($user);
 
         $this->get(route('dashboard'))
             ->assertOk()
-            ->assertSee('Режим просмотра')
+            ->assertSee('Мои аренды')
             ->assertDontSee('Оформить аренду')
-            ->assertDontSee('Добавить велосипед');
+            ->assertDontSee('Добавить велосипед')
+            ->assertDontSee('Клиенты');
 
         $this->get(route('bicycles.index'))
             ->assertOk()
             ->assertDontSee('Добавить велосипед')
-            ->assertDontSee('Выдать');
+            ->assertDontSee('Выдать')
+            ->assertDontSee('Клиенты');
 
-        $this->get(route('bicycles.show', $rental->rentable))
+        $this->get(route('bicycles.show', $bike))
             ->assertOk()
             ->assertDontSee('Редактировать')
             ->assertDontSee('На обслуживание')
             ->assertDontSee('Удалить');
 
-        $this->get(route('clients.index'))
-            ->assertOk()
-            ->assertSee($client->full_name)
-            ->assertDontSee('Добавить клиента')
-            ->assertDontSee('Заблокировать')
-            ->assertDontSee('Удалить');
-
         $this->get(route('rentals.index'))
             ->assertOk()
+            ->assertSee('Мои аренды')
             ->assertDontSee('Оформить аренду')
             ->assertDontSee('Вернуть');
 
         $this->get(route('rentals.show', $rental))
             ->assertOk()
             ->assertDontSee('Вернуть велосипед');
+    }
+
+    public function test_regular_user_sees_only_own_rentals_and_no_clients(): void
+    {
+        $user = $this->regularUser();
+        $admin = $this->admin();
+
+        $ownBike = CityBike::factory()->create(['brand' => 'OwnBike']);
+        $ownRental = $this->issueRental($admin, $user->client, $ownBike);
+
+        $otherClient = Client::factory()->create([
+            'full_name' => 'Чужой Клиент',
+            'phone' => '+7 999 000-00-02',
+        ]);
+        $otherBike = CityBike::factory()->create(['brand' => 'OtherBike']);
+        $otherRental = $this->issueRental($admin, $otherClient, $otherBike);
+
+        $this->actingAs($user);
+
+        $this->get(route('clients.index'))->assertForbidden();
+
+        $this->get(route('rentals.index'))
+            ->assertOk()
+            ->assertSee('OwnBike')
+            ->assertDontSee('OtherBike')
+            ->assertDontSee('Чужой Клиент');
+
+        $this->get(route('rentals.show', $ownRental))->assertOk();
+        $this->get(route('rentals.show', $otherRental))->assertForbidden();
+
+        $this->get(route('bicycles.show', $ownBike))
+            ->assertOk()
+            ->assertSee('Анна Пользователь');
+
+        $this->get(route('bicycles.show', $otherBike))
+            ->assertOk()
+            ->assertDontSee('Чужой Клиент');
+
+        $this->get(route('dashboard'))
+            ->assertOk()
+            ->assertSee('OwnBike')
+            ->assertDontSee('OtherBike');
     }
 
     public function test_regular_user_cannot_manage_bicycles(): void
@@ -117,11 +167,12 @@ class RolePermissionsTest extends TestCase
         $this->actingAs($this->regularUser());
         $client = Client::factory()->create(['blocked' => false]);
 
+        $this->get(route('clients.index'))->assertForbidden();
         $this->get(route('clients.create'))->assertForbidden();
         $this->get(route('clients.edit', $client))->assertForbidden();
         $this->post(route('clients.store'), [
             'full_name' => 'Новый клиент',
-            'phone' => '+7 999 000-00-00',
+            'phone' => '+7 999 111-11-11',
             'tier' => 'standard',
         ])->assertForbidden();
         $this->put(route('clients.update', $client), [
@@ -132,14 +183,15 @@ class RolePermissionsTest extends TestCase
         $this->post(route('clients.toggle-block', $client))->assertForbidden();
         $this->delete(route('clients.destroy', $client))->assertForbidden();
 
-        $this->assertDatabaseCount('clients', 1);
+        $this->assertDatabaseCount('clients', 2);
         $this->assertDatabaseHas('clients', ['id' => $client->id, 'blocked' => false]);
     }
 
     public function test_regular_user_cannot_issue_or_return_rentals(): void
     {
         $user = $this->regularUser();
-        $rental = $this->makeRental();
+        $admin = $this->admin();
+        $rental = $this->issueRental($admin, $user->client, CityBike::factory()->create());
         $client = Client::factory()->create();
         $bike = CityBike::factory()->create();
 

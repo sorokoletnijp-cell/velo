@@ -7,17 +7,30 @@ namespace App\Http\Controllers;
 use App\Models\Client;
 use App\Models\Rental;
 use App\Repositories\BicycleRepositoryInterface;
-use Illuminate\Support\Collection;
+use Illuminate\Http\Request;
 use Illuminate\View\View;
 
 class DashboardController extends Controller
 {
-    public function getIndex(BicycleRepositoryInterface $bikes): View
+    public function getIndex(Request $request, BicycleRepositoryInterface $bikes): View
     {
+        $user = $request->user();
+        $isAdmin = $user->isAdmin();
         $counts = $bikes->countsByStatus();
         $all = $bikes->all();
-        $active = Rental::query()->active()->get();
-        $recent = Rental::query()->with(['rentable', 'client'])->latest('started_at')->limit(8)->get();
+
+        $rentalQuery = Rental::query();
+
+        if (! $isAdmin) {
+            $rentalQuery->where('client_id', $user->client?->id ?? 0);
+        }
+
+        $active = (clone $rentalQuery)->active()->get();
+        $recent = (clone $rentalQuery)
+            ->with(['rentable', 'client'])
+            ->latest('started_at')
+            ->limit(8)
+            ->get();
 
         $stats = [
             'total' => $all->count(),
@@ -26,13 +39,14 @@ class DashboardController extends Controller
             'maintenance' => $counts['maintenance'],
             'active' => $active->count(),
             'overdue' => $active->filter(fn (Rental $rental): bool => $rental->isOverdue())->count(),
-            'revenue' => (float) Rental::query()->whereNotNull('total_cost')->sum('total_cost'),
-            'clients' => Client::query()->count(),
+            'revenue' => (float) (clone $rentalQuery)->whereNotNull('total_cost')->sum('total_cost'),
+            'clients' => $isAdmin ? Client::query()->count() : 0,
         ];
 
         return view('dashboard', [
             'stats' => $stats,
             'recent' => $recent,
+            'isAdmin' => $isAdmin,
         ]);
     }
 }

@@ -24,7 +24,7 @@ class UserSeeder extends Seeder
         User::query()->updateOrCreate(
             ['email' => 'user@velorent.test'],
             [
-                'name' => 'Дмитрий Соколов',
+                'name' => 'Анна Смирнова',
                 'password' => 'password',
                 'role' => 'user',
                 'email_verified_at' => now(),

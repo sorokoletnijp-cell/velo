@@ -10,6 +10,7 @@ use App\Models\Client;
 use App\Models\EBike;
 use App\Models\MountainBike;
 use App\Models\Rental;
+use App\Models\User;
 use App\Services\RentalService;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Seeder;
@@ -31,6 +32,17 @@ class DemoSeeder extends Seeder
 
         foreach ($clients as $client) {
             Client::query()->create($client);
+        }
+
+        // Демо-пользователь привязывается к клиенту Анне Смирновой,
+        // чтобы у него была своя история аренд.
+        $account = User::query()->where('email', 'user@velorent.test')->first();
+
+        if ($account !== null) {
+            $anna = Client::query()->where('phone', '+7 999 123-45-67')->first();
+            if ($anna !== null) {
+                $account->client()->save($anna);
+            }
         }
 
         $bikes = [

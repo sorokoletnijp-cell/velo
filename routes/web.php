@@ -19,8 +19,6 @@ Route::middleware('auth')->group(function (): void {
     Route::patch('/profile', [ProfileController::class, 'update'])->name('profile.update');
     Route::delete('/profile', [ProfileController::class, 'destroy'])->name('profile.destroy');
 
-    Route::get('/clients', [ClientController::class, 'index'])->name('clients.index');
-
     // Управление каталогом — только администратор.
     // Группа объявлена раньше /bicycles/{bicycle}, чтобы /bicycles/create не попал в show.
     Route::middleware('can:manage-bikes')->group(function (): void {
@@ -36,8 +34,9 @@ Route::middleware('auth')->group(function (): void {
     Route::get('/bicycles', [BicycleController::class, 'index'])->name('bicycles.index');
     Route::get('/bicycles/{bicycle}', [BicycleController::class, 'show'])->name('bicycles.show');
 
-    // Управление клиентами — только администратор.
+    // Клиенты полностью скрыты от обычного пользователя: список и управление — только админ.
     Route::middleware('can:manage-clients')->group(function (): void {
+        Route::get('/clients', [ClientController::class, 'index'])->name('clients.index');
         Route::get('/clients/create', [ClientController::class, 'create'])->name('clients.create');
         Route::post('/clients', [ClientController::class, 'store'])->name('clients.store');
         Route::get('/clients/{client}/edit', [ClientController::class, 'edit'])->name('clients.edit');

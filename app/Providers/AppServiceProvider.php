@@ -46,6 +46,11 @@ class AppServiceProvider extends ServiceProvider
         Gate::define('manage-clients', fn (User $user): bool => $user->isAdmin());
         Gate::define('manage-rentals', fn (User $user): bool => $user->isAdmin());
         Gate::define('manage-users', fn (User $user): bool => $user->isAdmin());
+        Gate::define(
+            'view-rental',
+            fn (User $user, Rental $rental): bool => $user->isAdmin()
+                || $rental->client?->user_id === $user->id,
+        );
 
         Route::bind(
             'bicycle',

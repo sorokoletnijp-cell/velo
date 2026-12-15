@@ -64,10 +64,10 @@
 
     <section class="panel">
         <div class="panel__head">
-            <h3>История аренд</h3>
+            <h3>{{ auth()->user()->isAdmin() ? 'История аренд' : 'Мои аренды этого велосипеда' }}</h3>
         </div>
         @if ($rentals->isEmpty())
-            <p class="empty">Велосипед ещё не выдавался.</p>
+            <p class="empty">{{ auth()->user()->isAdmin() ? 'Велосипед ещё не выдавался.' : 'У вас пока нет аренд этого велосипеда.' }}</p>
         @else
             <div class="table-wrap">
                 <table class="table">

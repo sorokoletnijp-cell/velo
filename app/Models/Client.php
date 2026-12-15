@@ -7,6 +7,7 @@ namespace App\Models;
 use App\Enums\ClientTier;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Stringable;
 
@@ -14,7 +15,12 @@ class Client extends Model implements Stringable
 {
     use HasFactory;
 
-    protected $fillable = ['full_name', 'phone', 'tier', 'blocked'];
+    protected $fillable = ['user_id', 'full_name', 'phone', 'tier', 'blocked'];
+
+    public function user(): BelongsTo
+    {
+        return $this->belongsTo(User::class);
+    }
 
     /** @return array<string, string> */
     protected function casts(): array

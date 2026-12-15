@@ -37,7 +37,7 @@ class ClientManagementTest extends TestCase
 
     public function test_clients_index_shows_clients(): void
     {
-        $this->actingAsUser();
+        $this->actingAsAdmin();
         Client::factory()->create(['full_name' => 'Иван Петров']);
 
         $this->get(route('clients.index'))

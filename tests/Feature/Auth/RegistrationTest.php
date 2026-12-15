@@ -22,6 +22,7 @@ class RegistrationTest extends TestCase
         $response = $this->post('/register', [
             'name' => 'Test User',
             'email' => 'test@example.com',
+            'phone' => '+7 999 000-00-01',
             'password' => 'password',
             'password_confirmation' => 'password',
         ]);
@@ -33,7 +34,12 @@ class RegistrationTest extends TestCase
             'email' => 'test@example.com',
             'role' => 'user',
         ]);
-        $this->assertFalse(User::query()->firstOrFail()->isAdmin());
+
+        $user = User::query()->firstOrFail();
+        $this->assertFalse($user->isAdmin());
+        $this->assertNotNull($user->client);
+        $this->assertSame('Test User', $user->client->full_name);
+        $this->assertSame('+7 999 000-00-01', $user->client->phone);
     }
 
     public function test_user_cannot_register_as_admin(): void
@@ -41,6 +47,7 @@ class RegistrationTest extends TestCase
         $this->post('/register', [
             'name' => 'Test User',
             'email' => 'test@example.com',
+            'phone' => '+7 999 000-00-01',
             'password' => 'password',
             'password_confirmation' => 'password',
             'role' => 'admin',

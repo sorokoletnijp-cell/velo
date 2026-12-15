@@ -64,5 +64,8 @@ class AdminAccessTest extends TestCase
         $this->post('/login', ['email' => 'user@velorent.test', 'password' => 'password'])
             ->assertRedirect(route('dashboard'));
         $this->assertAuthenticated();
+
+        $user = User::query()->where('email', 'user@velorent.test')->firstOrFail();
+        $this->assertNotNull($user->client);
     }
 }

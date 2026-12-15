@@ -17,7 +17,7 @@ layout, компоненты Blade и формы входа/регистраци
 | Фреймворк | Laravel 13.46 (MVC, Eloquent, Blade, Artisan) |
 | База данных | SQLite по умолчанию, MySQL (Laragon/HeidiSQL) — опционально |
 | Фронтенд | Blade + CSS + небольшой JS без сборщика (`public/css`, `public/js`) |
-| Тесты | PHPUnit 12 (82 теста, 263 проверки) |
+| Тесты | PHPUnit 12 (83 теста, 282 проверки) |
 | Пакеты | Composer (laravel/framework, phpunit, faker, pint, boost) |
 
 ## Что уже установлено на этом ПК
@@ -84,9 +84,14 @@ php -S 127.0.0.1:8000 router.php
 | Роль | Email | Пароль | Возможности |
 | --- | --- | --- | --- |
 | Администратор | `admin@velorent.test` | `password` | полный доступ: каталог, клиенты, аренды, блокировка клиентов, раздел «Пользователи» |
-| Пользователь | `user@velorent.test` | `password` | только просмотр раздела «Обзор», каталога, клиентов и аренд + редактирование своего профиля |
+| Пользователь | `user@velorent.test` | `password` | просмотр каталога и **только своих аренд** + редактирование профиля; раздел «Клиенты» скрыт |
+
+Демо-пользователь привязан к клиентскому профилю «Анна Смирнова», поэтому в его разделе
+«Мои аренды» видна только история Анны.
 
 Обычный пользователь **не может**:
+- видеть раздел «Клиенты» и список клиентов (страница возвращает 403, пункт меню скрыт);
+- видеть чужие аренды — список, карточка аренды, история велосипеда и обзор показывают только его аренды;
 - создавать, редактировать и удалять велосипедов и клиентов;
 - переводить велосипед на обслуживание и обратно;
 - блокировать/разблокировать клиентов;
@@ -94,10 +99,12 @@ php -S 127.0.0.1:8000 router.php
 - открывать раздел «Пользователи».
 
 Эти действия скрыты в интерфейсе через `@can` и дополнительно запрещены на сервере
-middleware `can:manage-bikes`, `can:manage-clients`, `can:manage-rentals`, `can:manage-users`.
-Все они разрешены только роли `admin` (проверка в `AppServiceProvider` и `User::isAdmin()`).
+middleware `can:manage-bikes`, `can:manage-clients`, `can:manage-rentals`, `can:manage-users`
+и Gate `view-rental` (чужая аренда — 403). Все они разрешены только роли `admin`
+(проверка в `AppServiceProvider` и `User::isAdmin()`).
 
-Новый пользователь, зарегистрированный через форму регистрации, получает роль `user`.
+Новый пользователь, зарегистрированный через форму регистрации, получает роль `user`
+и клиентский профиль (`clients.user_id`), привязанный к этому аккаунту.
 
 ### Демонстрационные данные
 
@@ -127,7 +134,7 @@ DB_PASSWORD=
 php vendor/bin/phpunit
 ```
 
-Ожидаемый результат: `OK (82 tests, 263 assertions)`.
+Ожидаемый результат: `OK (83 tests, 282 assertions)`.
 
 Покрытие:
 
@@ -136,7 +143,7 @@ php vendor/bin/phpunit
 | tests/Feature/AuthTest.php | вход, выход, гости, пароли |
 | tests/Feature/Auth/RegistrationTest.php | регистрация и роль по умолчанию `user` |
 | tests/Feature/AdminAccessTest.php | админский раздел, обычный пользователь, демо-учётки |
-| tests/Feature/RolePermissionsTest.php | обычному пользователю запрещены управление каталогом, клиентами, блокировка, аренды и админ-раздел |
+| tests/Feature/RolePermissionsTest.php | обычному пользователю запрещены клиенты, чужие аренды, управление каталогом, блокировка и админ-раздел |
 | tests/Feature/ProfileTest.php | профиль, смена пароля, удаление аккаунта |
 | tests/Feature/PasswordResetTest.php | восстановление пароля |
 | tests/Feature/BicycleManagementTest.php | CRUD велосипедов, валидация, фото, обслуживание, права |
@@ -175,7 +182,7 @@ app/
 └── View/Components/       AppLayout, GuestLayout (Blade-компоненты)
 config/                    конфигурация Laravel
 database/
-├── migrations/            users+role, city_bikes, mountain_bikes, ebikes, clients, rentals
+├── migrations/            users+role, city_bikes, mountain_bikes, ebikes, clients+user_id, rentals
 ├── factories/             CityBike, MountainBike, EBike, Client, User
 └── seeders/               DatabaseSeeder, UserSeeder, DemoSeeder
 lang/ru/                   русские переводы auth, passwords, validation
@@ -217,13 +224,13 @@ tests/                     PHPUnit: Unit + Feature
 | Маршрутизация | `routes/web.php`, `routes/auth.php`, ресурсные маршруты, `Route::bind('bicycle', ...)` |
 | Контроллеры | `BicycleController`, `ClientController`, `RentalController`, `DashboardController`, `ProfileController`, `Auth\*` |
 | Представления | Blade: `layouts/app.blade.php`, `layouts/guest.blade.php`, `layouts/navigation.blade.php`, компоненты, формы и карточки |
-| База данных и миграции | 6 миграций: `city_bikes`, `mountain_bikes`, `ebikes`, `clients`, `rentals`, роль пользователя |
+| База данных и миграции | миграции `city_bikes`, `mountain_bikes`, `ebikes`, `clients` (+`user_id`), `rentals`, роль пользователя |
 | Модели и связи | `morphTo`, `morphMany`, `hasMany/belongsTo`, `withCount('activeRentals')`, локальные scope `active()` и `overdue()` |
 | Загрузка данных | `DatabaseSeeder`, `UserSeeder`, `DemoSeeder` |
 | События моделей | `BicycleObserver`, `RentalObserver` |
 | События и слушатели | `RentalOpened` / `RentalClosed` → `LogRentalOpened` / `LogRentalClosed` |
 | Middleware | `auth` на рабочих маршрутах, `guest` для входа/регистрации, `can:manage-users` для админ-раздела |
-| Авторизация | `Gate::define('manage-bikes' / 'manage-clients' / 'manage-rentals' / 'manage-users', ...)`, middleware `can:*`, `@can`, роль пользователя |
+| Авторизация | `Gate::define('manage-bikes' / 'manage-clients' / 'manage-rentals' / 'manage-users' / 'view-rental', ...)`, middleware `can:*`, `@can`, роль пользователя и привязка `User` ↔ `Client` |
 | Аутентификация | Breeze-структура: `routes/auth.php`, `Auth\*`, сессии, восстановление пароля, подтверждение email |
 | Запросы и ответы | FormRequest (валидация, сообщения), редиректы и flash-сообщения |
 | Провайдеры и DI | `AppServiceProvider`: привязки репозитория и калькулятора, singleton, Gate |
@@ -288,13 +295,13 @@ tests/                     PHPUnit: Unit + Feature
 | GET | `/bicycles/{bicycle}` | просмотр (всем авторизованным) |
 | GET/PUT/DELETE | `/bicycles/{bicycle}/edit`, `/bicycles/{bicycle}` | изменение, удаление (только админ) |
 | POST | `/bicycles/{bicycle}/maintenance` | перевод на обслуживание и обратно (только админ) |
-| GET | `/clients` | список клиентов (всем авторизованным) |
+| GET | `/clients` | список клиентов (только админ; пользователю — 403) |
 | GET/POST | `/clients/create`, `/clients` | форма и создание клиентов (только админ) |
 | GET/PUT/DELETE | `/clients/{client}/edit`, `/clients/{client}` | изменение, удаление (только админ) |
 | POST | `/clients/{client}/toggle-block` | блокировка/разблокировка (только админ) |
-| GET | `/rentals` | список аренд (всем авторизованным) |
+| GET | `/rentals` | список аренд: админу — все, пользователю — только свои |
 | GET/POST | `/rentals/create`, `/rentals` | форма и оформление аренды (только админ) |
-| GET | `/rentals/{rental}` | карточка аренды (всем авторизованным) |
+| GET | `/rentals/{rental}` | карточка аренды: админу — любая, пользователю — только своя (иначе 403) |
 | POST | `/rentals/{rental}/return` | возврат и расчёт стоимости (только админ) |
 | GET | `/admin/users` | список пользователей (только админ) |
 

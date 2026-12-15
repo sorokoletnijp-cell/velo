@@ -63,11 +63,18 @@ class BicycleController extends Controller
         return redirect()->route('bicycles.show', $bike)->with('success', 'Велосипед добавлен в каталог.');
     }
 
-    public function show(Bicycle $bicycle): View
+    public function show(Request $request, Bicycle $bicycle): View
     {
+        $rentals = $bicycle->rentals()->with('client')->orderByDesc('started_at');
+
+        // История аренд конкретного велосипеда тоже не должна раскрывать чужих клиентов.
+        if (! $request->user()->isAdmin()) {
+            $rentals->where('client_id', $request->user()->client?->id ?? 0);
+        }
+
         return view('bicycles.show', [
             'bicycle' => $bicycle,
-            'rentals' => $bicycle->rentals()->with('client')->orderByDesc('started_at')->get(),
+            'rentals' => $rentals->get(),
         ]);
     }
 
