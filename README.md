@@ -17,7 +17,7 @@ layout, компоненты Blade и формы входа/регистраци
 | Фреймворк | Laravel 13.46 (MVC, Eloquent, Blade, Artisan) |
 | База данных | SQLite по умолчанию, MySQL (Laragon/HeidiSQL) — опционально |
 | Фронтенд | Blade + CSS + небольшой JS без сборщика (`public/css`, `public/js`) |
-| Тесты | PHPUnit 12 (83 теста, 282 проверки) |
+| Тесты | PHPUnit 12 (93 теста, 320 проверок) |
 | Пакеты | Composer (laravel/framework, phpunit, faker, pint, boost) |
 
 ## Что уже установлено на этом ПК
@@ -83,7 +83,8 @@ php -S 127.0.0.1:8000 router.php
 
 | Роль | Email | Пароль | Возможности |
 | --- | --- | --- | --- |
-| Администратор | `admin@velorent.test` | `password` | полный доступ: каталог, клиенты, аренды, блокировка клиентов, раздел «Пользователи» |
+| Администратор | `admin@velorent.test` | `password` | полный доступ: каталог, клиенты, аренды, блокировка клиентов, управление ролями |
+| Оператор | `operator@velorent.test` | `password` | доступ к разделу «Пользователи» и смена ролей обычных пользователей/операторов; бизнес-данными не управляет |
 | Пользователь | `user@velorent.test` | `password` | просмотр каталога и **только своих аренд** + редактирование профиля; раздел «Клиенты» скрыт |
 
 Демо-пользователь привязан к клиентскому профилю «Анна Смирнова», поэтому в его разделе
@@ -100,8 +101,22 @@ php -S 127.0.0.1:8000 router.php
 
 Эти действия скрыты в интерфейсе через `@can` и дополнительно запрещены на сервере
 middleware `can:manage-bikes`, `can:manage-clients`, `can:manage-rentals`, `can:manage-users`
-и Gate `view-rental` (чужая аренда — 403). Все они разрешены только роли `admin`
-(проверка в `AppServiceProvider` и `User::isAdmin()`).
+и Gate `view-rental` (чужая аренда — 403).
+
+### Роли и управление ими
+
+| Роль | Что может |
+| --- | --- |
+| `admin` | все операции с каталогом, клиентами, арендами и ролями |
+| `operator` | видеть список пользователей и менять роли `user` ↔ `operator` (не может трогать администраторов, менять себе роль и назначать `admin`) |
+| `user` | просмотр каталога, только своих аренд и профиля; клиенты и чужие аренды скрыты |
+
+- Управление ролями находится в `/admin/users` и доступно администратору и оператору.
+- Роль меняется через форму в таблице пользователей: `PATCH /admin/users/{user}/role`.
+- Администратор не может изменить собственную роль, поэтому в системе всегда остаётся хотя бы один администратор.
+- Оператор не может изменить администратора, назначить роль `admin` или изменить свою роль.
+- Проверки: `Gate::define('manage-users' / 'update-role' / 'assign-role' / 'view-rental', ...)`
+  в `AppServiceProvider`, `User::isAdmin()`, `User::isOperator()`, `User::ROLES`.
 
 Новый пользователь, зарегистрированный через форму регистрации, получает роль `user`
 и клиентский профиль (`clients.user_id`), привязанный к этому аккаунту.
@@ -134,7 +149,7 @@ DB_PASSWORD=
 php vendor/bin/phpunit
 ```
 
-Ожидаемый результат: `OK (83 tests, 282 assertions)`.
+Ожидаемый результат: `OK (93 tests, 320 assertions)`.
 
 Покрытие:
 
@@ -144,6 +159,7 @@ php vendor/bin/phpunit
 | tests/Feature/Auth/RegistrationTest.php | регистрация и роль по умолчанию `user` |
 | tests/Feature/AdminAccessTest.php | админский раздел, обычный пользователь, демо-учётки |
 | tests/Feature/RolePermissionsTest.php | обычному пользователю запрещены клиенты, чужие аренды, управление каталогом, блокировка и админ-раздел |
+| tests/Feature/UserRoleManagementTest.php | роли `admin`/`operator`/`user`, смена ролей, запрет эскалации и смены собственной роли |
 | tests/Feature/ProfileTest.php | профиль, смена пароля, удаление аккаунта |
 | tests/Feature/PasswordResetTest.php | восстановление пароля |
 | tests/Feature/BicycleManagementTest.php | CRUD велосипедов, валидация, фото, обслуживание, права |
@@ -164,7 +180,7 @@ app/
 ├── Http/
 │   ├── Controllers/
 │   │   ├── Auth/          Breeze-контроллеры входа, регистрации, паролей, email
-│   │   ├── Admin/         UserController (список пользователей, только админ)
+│   │   ├── Admin/         UserController (список пользователей и смена ролей: админ/оператор)
 │   │   ├── BaseController.php, ProfileController.php, DashboardController.php
 │   │   └── BicycleController, ClientController, RentalController
 │   └── Requests/          FormRequest: Bike, Client, Rental, Auth/Login, ProfileUpdate
@@ -230,7 +246,7 @@ tests/                     PHPUnit: Unit + Feature
 | События моделей | `BicycleObserver`, `RentalObserver` |
 | События и слушатели | `RentalOpened` / `RentalClosed` → `LogRentalOpened` / `LogRentalClosed` |
 | Middleware | `auth` на рабочих маршрутах, `guest` для входа/регистрации, `can:manage-users` для админ-раздела |
-| Авторизация | `Gate::define('manage-bikes' / 'manage-clients' / 'manage-rentals' / 'manage-users' / 'view-rental', ...)`, middleware `can:*`, `@can`, роль пользователя и привязка `User` ↔ `Client` |
+| Авторизация | `Gate::define('manage-bikes' / 'manage-clients' / 'manage-rentals' / 'manage-users' / 'update-role' / 'assign-role' / 'view-rental', ...)`, middleware `can:*`, `@can`, роли `admin`/`operator`/`user` и привязка `User` ↔ `Client` |
 | Аутентификация | Breeze-структура: `routes/auth.php`, `Auth\*`, сессии, восстановление пароля, подтверждение email |
 | Запросы и ответы | FormRequest (валидация, сообщения), редиректы и flash-сообщения |
 | Провайдеры и DI | `AppServiceProvider`: привязки репозитория и калькулятора, singleton, Gate |
@@ -303,7 +319,8 @@ tests/                     PHPUnit: Unit + Feature
 | GET/POST | `/rentals/create`, `/rentals` | форма и оформление аренды (только админ) |
 | GET | `/rentals/{rental}` | карточка аренды: админу — любая, пользователю — только своя (иначе 403) |
 | POST | `/rentals/{rental}/return` | возврат и расчёт стоимости (только админ) |
-| GET | `/admin/users` | список пользователей (только админ) |
+| GET | `/admin/users` | список пользователей и смена ролей (администратор и оператор) |
+| PATCH | `/admin/users/{user}/role` | изменить роль пользователя (по правилам иерархии ролей) |
 
 ## Скриншоты
 

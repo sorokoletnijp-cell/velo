@@ -18,6 +18,9 @@ class User extends Authenticatable implements MustVerifyEmail
     /** @use HasFactory<UserFactory> */
     use HasFactory, Notifiable;
 
+    /** @var array<int, string> */
+    public const ROLES = ['admin', 'operator', 'user'];
+
     /** @return array<string, string> */
     protected function casts(): array
     {
@@ -37,8 +40,22 @@ class User extends Authenticatable implements MustVerifyEmail
         return $this->role === 'admin';
     }
 
+    public function isOperator(): bool
+    {
+        return $this->role === 'operator';
+    }
+
+    public static function roleLabelFor(string $role): string
+    {
+        return match ($role) {
+            'admin' => 'Администратор',
+            'operator' => 'Оператор',
+            default => 'Пользователь',
+        };
+    }
+
     public function roleLabel(): string
     {
-        return $this->isAdmin() ? 'Администратор' : 'Пользователь';
+        return self::roleLabelFor($this->role);
     }
 }

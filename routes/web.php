@@ -60,6 +60,7 @@ Route::middleware('auth')->group(function (): void {
 
     Route::middleware('can:manage-users')->prefix('admin')->name('admin.')->group(function (): void {
         Route::get('/users', [AdminUserController::class, 'index'])->name('users.index');
+        Route::patch('/users/{user}/role', [AdminUserController::class, 'update'])->name('users.role.update');
     });
 });
 

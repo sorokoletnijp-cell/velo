@@ -6,7 +6,7 @@
     <section class="section-head">
         <div>
             <h2>Пользователи</h2>
-            <p>Раздел доступен только администратору.</p>
+            <p>Раздел доступен администратору и оператору. Администратор может менять любые роли, оператор — только роли обычных пользователей и операторов.</p>
         </div>
     </section>
 
@@ -28,11 +28,35 @@
                 </thead>
                 <tbody>
                 @foreach ($users as $account)
+                    @php($canEditRole = auth()->user()->can('update-role', $account))
+                    @php($allowedRoles = auth()->user()->isAdmin() ? \App\Models\User::ROLES : ['user', 'operator'])
                     <tr>
                         <td>{{ $account->name }} @if ($account->is(auth()->user()))<span class="hint">(вы)</span>@endif</td>
                         <td>{{ $account->email }}</td>
                         <td>
-                            <span class="badge {{ $account->isAdmin() ? 'badge--vip' : 'badge--available' }}">{{ $account->roleLabel() }}</span>
+                            @if ($canEditRole)
+                                <form method="POST" action="{{ route('admin.users.role.update', $account) }}" class="role-form">
+                                    @csrf
+                                    @method('PATCH')
+                                    <select name="role" class="control" aria-label="Роль пользователя {{ $account->email }}">
+                                        @foreach ($allowedRoles as $role)
+                                            <option value="{{ $role }}" @selected($account->role === $role)>
+                                                {{ \App\Models\User::roleLabelFor($role) }}
+                                            </option>
+                                        @endforeach
+                                    </select>
+                                    <button type="submit" class="btn btn--primary btn--sm">Изменить</button>
+                                </form>
+                            @else
+                                <span class="badge {{ ['admin' => 'badge--vip', 'operator' => 'badge--operator', 'user' => 'badge--available'][$account->role] ?? 'badge--available' }}">
+                                    {{ $account->roleLabel() }}
+                                </span>
+                                @if ($account->is(auth()->user()))
+                                    <span class="hint">свою роль изменить нельзя</span>
+                                @elseif ($account->isAdmin())
+                                    <span class="hint">роль администратора недоступна для изменения</span>
+                                @endif
+                            @endif
                         </td>
                         <td>
                             @if ($account->hasVerifiedEmail())

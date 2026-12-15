@@ -1044,3 +1044,7 @@ input[type="file"] { padding: 8px; border: 1px dashed var(--line); border-radius
 .stack { display: grid; gap: 16px; max-width: 860px; }
 .panel > h3 { margin: 0 0 4px; font-size: 17px; }
 .panel > .form { margin-top: 14px; }
+/* ===== роли ===== */
+.badge--operator { background: var(--info-soft); color: var(--info); }
+.role-form { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.role-form select { padding: 7px 10px; border-radius: 10px; border: 1px solid var(--line); background: var(--surface); }

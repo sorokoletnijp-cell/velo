@@ -42,6 +42,7 @@
         <div class="demo-accounts">
             <p><strong>Демо-доступ</strong></p>
             <p>Администратор: <code>admin@velorent.test</code> / <code>password</code></p>
+            <p>Оператор: <code>operator@velorent.test</code> / <code>password</code></p>
             <p>Пользователь: <code>user@velorent.test</code> / <code>password</code></p>
         </div>
     </div>
