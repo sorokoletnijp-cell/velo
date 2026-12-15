@@ -1,0 +1,101 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Http\Controllers;
+
+use App\Exceptions\RentalException;
+use App\Http\Requests\StoreRentalRequest;
+use App\Models\Bicycle;
+use App\Models\Client;
+use App\Models\Rental;
+use App\Policies\PolicyFactory;
+use App\Pricing\PriceCalculatorInterface;
+use App\Repositories\BicycleRepositoryInterface;
+use App\Services\RentalService;
+use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
+use Illuminate\View\View;
+
+class RentalController extends Controller
+{
+    public function __construct(
+        private readonly BicycleRepositoryInterface $bikes,
+        private readonly PriceCalculatorInterface $prices,
+        private readonly PolicyFactory $policies,
+        private readonly RentalService $rentals,
+    ) {
+    }
+
+    public function index(Request $request): View
+    {
+        $status = $request->string('status')->toString();
+        $query = Rental::query()->with(['rentable', 'client']);
+
+        if ($status === 'active') {
+            $query->active();
+        } elseif ($status === 'overdue') {
+            $query->overdue();
+        } elseif ($status === 'closed') {
+            $query->whereNotNull('returned_at');
+        }
+
+        $rentals = $query->orderByDesc('started_at')->orderByDesc('id')->get();
+        $at = now();
+
+        return view('rentals.index', [
+            'rentals' => $rentals,
+            'prices' => $rentals->mapWithKeys(fn (Rental $rental) => [$rental->id => $this->prices->quote($rental, $at)]),
+            'status' => $status,
+        ]);
+    }
+
+    public function create(Request $request): View
+    {
+        $clients = Client::query()->withCount('activeRentals')->orderBy('full_name')->get();
+
+        return view('rentals.create', [
+            'bikes' => $this->bikes->search()->filter(fn (Bicycle $bike): bool => $bike->isAvailable())->values(),
+            'clients' => $clients,
+            'limits' => $clients->mapWithKeys(fn (Client $client) => [$client->id => $this->policies->forClient($client)->maxActive()]),
+            'discounts' => $clients->mapWithKeys(fn (Client $client) => [$client->id => $this->policies->forClient($client)->discount()]),
+            'selectedBike' => $request->integer('bicycle_id'),
+            'selectedClient' => $request->integer('client_id'),
+        ]);
+    }
+
+    public function store(StoreRentalRequest $request): RedirectResponse
+    {
+        $bike = $this->bikes->findOrFail($request->integer('bicycle_id'));
+        $client = Client::query()->findOrFail($request->integer('client_id'));
+
+        try {
+            $rental = $this->rentals->issue($client, $bike, $request->integer('hours'));
+        } catch (RentalException $exception) {
+            return back()->withInput()->with('error', $exception->getMessage());
+        }
+
+        return redirect()->route('rentals.show', $rental)->with('success', 'Аренда оформлена.');
+    }
+
+    public function show(Rental $rental): View
+    {
+        $rental->load(['rentable', 'client']);
+
+        return view('rentals.show', [
+            'rental' => $rental,
+            'price' => $this->prices->quote($rental, now()),
+        ]);
+    }
+
+    public function returnItem(Rental $rental): RedirectResponse
+    {
+        try {
+            $closed = $this->rentals->returnItem($rental);
+        } catch (RentalException $exception) {
+            return back()->with('error', $exception->getMessage());
+        }
+
+        return redirect()->route('rentals.show', $closed)->with('success', 'Аренда закрыта. Стоимость: '.$closed->total_cost.' ₽.');
+    }
+}
