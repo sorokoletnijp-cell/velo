@@ -19,7 +19,15 @@ class User extends Authenticatable implements MustVerifyEmail
     use HasFactory, Notifiable;
 
     /** @var array<int, string> */
-    public const ROLES = ['admin', 'operator', 'user'];
+    public const ROLES = ['operator', 'admin', 'user'];
+
+    /**
+     * Роли, которые можно назначить через интерфейс.
+     * Роль operator назначается только через сидер/консоль.
+     *
+     * @var array<int, string>
+     */
+    public const ASSIGNABLE_ROLES = ['admin', 'user'];
 
     /** @return array<string, string> */
     protected function casts(): array

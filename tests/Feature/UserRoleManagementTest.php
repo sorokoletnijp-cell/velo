@@ -42,60 +42,80 @@ class UserRoleManagementTest extends TestCase
             ->assertOk()
             ->assertSee('Пользователи');
 
-        $this->updateRole($operator, $user, 'operator')
+        $this->updateRole($operator, $user, 'admin')
             ->assertRedirect()
             ->assertSessionHas('success');
-        $this->assertSame('operator', $user->refresh()->role);
+        $this->assertSame('admin', $user->refresh()->role);
 
         $this->updateRole($operator, $user, 'user')->assertRedirect();
         $this->assertSame('user', $user->refresh()->role);
     }
 
-    public function test_operator_cannot_assign_admin_role(): void
+    public function test_operator_can_change_admin_role(): void
+    {
+        $operator = $this->operator();
+        $admin = $this->admin();
+
+        $this->updateRole($operator, $admin, 'user')->assertRedirect();
+
+        $this->assertSame('user', $admin->refresh()->role);
+    }
+
+    public function test_operator_cannot_assign_operator_role(): void
     {
         $operator = $this->operator();
         $user = $this->regularUser();
 
-        $this->updateRole($operator, $user, 'admin')->assertForbidden();
+        $this->updateRole($operator, $user, 'operator')->assertForbidden();
 
         $this->assertSame('user', $user->refresh()->role);
     }
 
-    public function test_operator_cannot_change_admin_or_own_role(): void
-    {
-        $operator = $this->operator();
-        $admin = $this->admin();
-
-        $this->updateRole($operator, $admin, 'user')->assertForbidden();
-        $this->updateRole($operator, $operator, 'admin')->assertForbidden();
-
-        $this->assertSame('admin', $admin->refresh()->role);
-        $this->assertSame('operator', $operator->refresh()->role);
-    }
-
-    public function test_operator_can_demote_another_operator(): void
+    public function test_operator_can_change_another_operator_role_but_not_to_operator(): void
     {
         $operator = $this->operator();
         $anotherOperator = User::factory()->create(['role' => 'operator']);
 
-        $this->updateRole($operator, $anotherOperator, 'user')->assertRedirect();
+        $this->updateRole($operator, $anotherOperator, 'admin')->assertRedirect();
+        $this->assertSame('admin', $anotherOperator->refresh()->role);
 
-        $this->assertSame('user', $anotherOperator->refresh()->role);
+        $this->updateRole($operator, $anotherOperator, 'operator')->assertForbidden();
+        $this->assertSame('admin', $anotherOperator->refresh()->role);
     }
 
-    public function test_admin_can_assign_and_demote_any_role_for_other_users(): void
+    public function test_operator_cannot_change_own_role(): void
+    {
+        $operator = $this->operator();
+
+        $this->updateRole($operator, $operator, 'admin')->assertForbidden();
+        $this->updateRole($operator, $operator, 'user')->assertForbidden();
+
+        $this->assertSame('operator', $operator->refresh()->role);
+    }
+
+    public function test_admin_can_change_regular_user_roles_but_cannot_assign_operator(): void
     {
         $admin = $this->admin();
         $user = $this->regularUser();
-
-        $this->updateRole($admin, $user, 'operator')->assertRedirect();
-        $this->assertSame('operator', $user->refresh()->role);
 
         $this->updateRole($admin, $user, 'admin')->assertRedirect();
         $this->assertSame('admin', $user->refresh()->role);
 
         $this->updateRole($admin, $user, 'user')->assertRedirect();
         $this->assertSame('user', $user->refresh()->role);
+
+        $this->updateRole($admin, $user, 'operator')->assertForbidden();
+        $this->assertSame('user', $user->refresh()->role);
+    }
+
+    public function test_admin_cannot_change_operator_role(): void
+    {
+        $admin = $this->admin();
+        $operator = $this->operator();
+
+        $this->updateRole($admin, $operator, 'user')->assertForbidden();
+
+        $this->assertSame('operator', $operator->refresh()->role);
     }
 
     public function test_admin_cannot_change_own_role(): void
@@ -112,17 +132,17 @@ class UserRoleManagementTest extends TestCase
         $user = $this->regularUser();
         $target = $this->regularUser();
 
-        $this->updateRole($user, $target, 'operator')->assertForbidden();
+        $this->updateRole($user, $target, 'admin')->assertForbidden();
 
         $this->assertSame('user', $target->refresh()->role);
     }
 
     public function test_invalid_role_is_rejected(): void
     {
-        $admin = $this->admin();
+        $operator = $this->operator();
         $user = $this->regularUser();
 
-        $this->updateRole($admin, $user, 'superadmin')->assertSessionHasErrors('role');
+        $this->updateRole($operator, $user, 'superadmin')->assertSessionHasErrors('role');
 
         $this->assertSame('user', $user->refresh()->role);
     }

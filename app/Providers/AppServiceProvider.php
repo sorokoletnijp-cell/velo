@@ -47,22 +47,29 @@ class AppServiceProvider extends ServiceProvider
         Gate::define('manage-rentals', fn (User $user): bool => $user->isAdmin());
         Gate::define('manage-users', fn (User $user): bool => $user->isAdmin() || $user->isOperator());
 
-        // Кто чью роль может менять: админ — любую чужую, оператор — только не-админов.
+        // Кто чью роль может менять:
+        // оператор — любую чужую (включая администраторов), админ — любую, кроме оператора.
+        // Свою роль не меняет никто.
         Gate::define('update-role', function (User $actor, User $target): bool {
             if ($actor->is($target)) {
                 return false;
             }
 
-            return $actor->isAdmin() || ($actor->isOperator() && ! $target->isAdmin());
+            if ($actor->isOperator()) {
+                return true;
+            }
+
+            return $actor->isAdmin() && ! $target->isOperator();
         });
 
-        // Оператор не может назначать роль администратора.
+        // Через интерфейс можно назначить только admin или user.
+        // Роль operator не назначается никем: ни оператором, ни администратором.
         Gate::define('assign-role', function (User $actor, string $role): bool {
-            if (! in_array($role, User::ROLES, true)) {
+            if (! in_array($role, User::ASSIGNABLE_ROLES, true)) {
                 return false;
             }
 
-            return $actor->isAdmin() || ($actor->isOperator() && $role !== 'admin');
+            return $actor->isAdmin() || $actor->isOperator();
         });
 
         Gate::define(

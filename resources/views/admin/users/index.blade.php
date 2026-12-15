@@ -6,7 +6,7 @@
     <section class="section-head">
         <div>
             <h2>Пользователи</h2>
-            <p>Раздел доступен администратору и оператору. Администратор может менять любые роли, оператор — только роли обычных пользователей и операторов.</p>
+            <p>Раздел доступен администратору и оператору. Оператор — главная роль: он может менять роли всех, включая администраторов. Роль «Оператор» через форму не назначается; администратор не может менять роль оператора.</p>
         </div>
     </section>
 
@@ -29,7 +29,7 @@
                 <tbody>
                 @foreach ($users as $account)
                     @php($canEditRole = auth()->user()->can('update-role', $account))
-                    @php($allowedRoles = auth()->user()->isAdmin() ? \App\Models\User::ROLES : ['user', 'operator'])
+                    @php($allowedRoles = \App\Models\User::ASSIGNABLE_ROLES)
                     <tr>
                         <td>{{ $account->name }} @if ($account->is(auth()->user()))<span class="hint">(вы)</span>@endif</td>
                         <td>{{ $account->email }}</td>
@@ -53,8 +53,8 @@
                                 </span>
                                 @if ($account->is(auth()->user()))
                                     <span class="hint">свою роль изменить нельзя</span>
-                                @elseif ($account->isAdmin())
-                                    <span class="hint">роль администратора недоступна для изменения</span>
+                                @elseif ($account->isOperator())
+                                    <span class="hint">роль оператора может менять только другой оператор</span>
                                 @endif
                             @endif
                         </td>
