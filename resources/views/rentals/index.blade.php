@@ -15,7 +15,9 @@
                 <a class="chip {{ $status === 'overdue' ? 'is-active' : '' }}" href="{{ route('rentals.index', ['status' => 'overdue']) }}">Просроченные</a>
                 <a class="chip {{ $status === 'closed' ? 'is-active' : '' }}" href="{{ route('rentals.index', ['status' => 'closed']) }}">Завершённые</a>
             </div>
-            <a class="btn btn--primary" href="{{ route('rentals.create') }}">+ Оформить аренду</a>
+            @can('manage-rentals')
+                <a class="btn btn--primary" href="{{ route('rentals.create') }}">+ Оформить аренду</a>
+            @endcan
         </div>
     </section>
 
@@ -23,7 +25,7 @@
         <div class="state">
             <div class="state__icon">📄</div>
             <h3>Аренд нет</h3>
-            <p>Выберите свободный велосипед в каталоге и нажмите «Выдать» — аренда появится здесь.</p>
+            <p>Аренды оформляет и закрывает администратор.</p>
             <a class="btn btn--ghost" href="{{ route('bicycles.index') }}">Перейти в каталог</a>
         </div>
     @else
@@ -62,12 +64,14 @@
                         </td>
                         <td class="text-right">
                             <a class="btn btn--ghost btn--sm" href="{{ route('rentals.show', $rental) }}">Открыть</a>
-                            @if ($rental->isActive())
-                                <form method="POST" action="{{ route('rentals.return', $rental) }}" style="display:inline">
-                                    @csrf
-                                    <button type="submit" class="btn btn--primary btn--sm">Вернуть</button>
-                                </form>
-                            @endif
+                            @can('manage-rentals')
+                                @if ($rental->isActive())
+                                    <form method="POST" action="{{ route('rentals.return', $rental) }}" style="display:inline">
+                                        @csrf
+                                        <button type="submit" class="btn btn--primary btn--sm">Вернуть</button>
+                                    </form>
+                                @endif
+                            @endcan
                         </td>
                     </tr>
                 @endforeach

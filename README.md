@@ -17,7 +17,7 @@ layout, компоненты Blade и формы входа/регистраци
 | Фреймворк | Laravel 13.46 (MVC, Eloquent, Blade, Artisan) |
 | База данных | SQLite по умолчанию, MySQL (Laragon/HeidiSQL) — опционально |
 | Фронтенд | Blade + CSS + небольшой JS без сборщика (`public/css`, `public/js`) |
-| Тесты | PHPUnit 12 (77 тестов, 218 проверок) |
+| Тесты | PHPUnit 12 (82 теста, 263 проверки) |
 | Пакеты | Composer (laravel/framework, phpunit, faker, pint, boost) |
 
 ## Что уже установлено на этом ПК
@@ -83,12 +83,21 @@ php -S 127.0.0.1:8000 router.php
 
 | Роль | Email | Пароль | Возможности |
 | --- | --- | --- | --- |
-| Администратор | `admin@velorent.test` | `password` | всё, что может пользователь, плюс удаление велосипедов/клиентов и раздел «Пользователи» |
-| Пользователь | `user@velorent.test` | `password` | обзор, каталог, клиенты, выдача и возврат аренд, профиль |
+| Администратор | `admin@velorent.test` | `password` | полный доступ: каталог, клиенты, аренды, блокировка клиентов, раздел «Пользователи» |
+| Пользователь | `user@velorent.test` | `password` | только просмотр раздела «Обзор», каталога, клиентов и аренд + редактирование своего профиля |
+
+Обычный пользователь **не может**:
+- создавать, редактировать и удалять велосипедов и клиентов;
+- переводить велосипед на обслуживание и обратно;
+- блокировать/разблокировать клиентов;
+- оформлять, возвращать/закрывать аренды;
+- открывать раздел «Пользователи».
+
+Эти действия скрыты в интерфейсе через `@can` и дополнительно запрещены на сервере
+middleware `can:manage-bikes`, `can:manage-clients`, `can:manage-rentals`, `can:manage-users`.
+Все они разрешены только роли `admin` (проверка в `AppServiceProvider` и `User::isAdmin()`).
 
 Новый пользователь, зарегистрированный через форму регистрации, получает роль `user`.
-Права администратора проверяются через Gate: `delete-bike`, `delete-client`, `manage-users`.
-Раздел «Пользователи» доступен только администратору (`/admin/users`, middleware `can:manage-users`).
 
 ### Демонстрационные данные
 
@@ -118,7 +127,7 @@ DB_PASSWORD=
 php vendor/bin/phpunit
 ```
 
-Ожидаемый результат: `OK (77 tests, 218 assertions)`.
+Ожидаемый результат: `OK (82 tests, 263 assertions)`.
 
 Покрытие:
 
@@ -127,6 +136,7 @@ php vendor/bin/phpunit
 | tests/Feature/AuthTest.php | вход, выход, гости, пароли |
 | tests/Feature/Auth/RegistrationTest.php | регистрация и роль по умолчанию `user` |
 | tests/Feature/AdminAccessTest.php | админский раздел, обычный пользователь, демо-учётки |
+| tests/Feature/RolePermissionsTest.php | обычному пользователю запрещены управление каталогом, клиентами, блокировка, аренды и админ-раздел |
 | tests/Feature/ProfileTest.php | профиль, смена пароля, удаление аккаунта |
 | tests/Feature/PasswordResetTest.php | восстановление пароля |
 | tests/Feature/BicycleManagementTest.php | CRUD велосипедов, валидация, фото, обслуживание, права |
@@ -213,7 +223,7 @@ tests/                     PHPUnit: Unit + Feature
 | События моделей | `BicycleObserver`, `RentalObserver` |
 | События и слушатели | `RentalOpened` / `RentalClosed` → `LogRentalOpened` / `LogRentalClosed` |
 | Middleware | `auth` на рабочих маршрутах, `guest` для входа/регистрации, `can:manage-users` для админ-раздела |
-| Авторизация | `Gate::define('delete-bike' / 'delete-client' / 'manage-users', ...)`, `@can`, роль пользователя |
+| Авторизация | `Gate::define('manage-bikes' / 'manage-clients' / 'manage-rentals' / 'manage-users', ...)`, middleware `can:*`, `@can`, роль пользователя |
 | Аутентификация | Breeze-структура: `routes/auth.php`, `Auth\*`, сессии, восстановление пароля, подтверждение email |
 | Запросы и ответы | FormRequest (валидация, сообщения), редиректы и flash-сообщения |
 | Провайдеры и DI | `AppServiceProvider`: привязки репозитория и калькулятора, singleton, Gate |
@@ -273,16 +283,19 @@ tests/                     PHPUnit: Unit + Feature
 | POST | `/logout` | выход |
 | GET | `/dashboard` | сводка |
 | GET | `/profile`, POST/PATCH/DELETE | профиль, смена данных, удаление аккаунта |
-| GET | `/bicycles` | каталог, фильтры `type`, `q`, `sort` |
-| GET/POST | `/bicycles/create`, `/bicycles` | форма и создание |
-| GET/PUT/DELETE | `/bicycles/{bicycle}` | просмотр, изменение, удаление (только админ) |
-| POST | `/bicycles/{bicycle}/maintenance` | перевод на обслуживание и обратно |
-| GET/POST | `/clients`, `/clients/create` | список и создание клиентов |
-| GET/PUT/DELETE | `/clients/{client}` | изменение, удаление (только админ) |
-| POST | `/clients/{client}/toggle-block` | блокировка/разблокировка |
-| GET/POST | `/rentals`, `/rentals/create` | список и оформление аренды |
-| GET | `/rentals/{rental}` | карточка аренды |
-| POST | `/rentals/{rental}/return` | возврат и расчёт стоимости |
+| GET | `/bicycles` | каталог, фильтры `type`, `q`, `sort` (всем авторизованным) |
+| GET/POST | `/bicycles/create`, `/bicycles` | форма и создание (только админ) |
+| GET | `/bicycles/{bicycle}` | просмотр (всем авторизованным) |
+| GET/PUT/DELETE | `/bicycles/{bicycle}/edit`, `/bicycles/{bicycle}` | изменение, удаление (только админ) |
+| POST | `/bicycles/{bicycle}/maintenance` | перевод на обслуживание и обратно (только админ) |
+| GET | `/clients` | список клиентов (всем авторизованным) |
+| GET/POST | `/clients/create`, `/clients` | форма и создание клиентов (только админ) |
+| GET/PUT/DELETE | `/clients/{client}/edit`, `/clients/{client}` | изменение, удаление (только админ) |
+| POST | `/clients/{client}/toggle-block` | блокировка/разблокировка (только админ) |
+| GET | `/rentals` | список аренд (всем авторизованным) |
+| GET/POST | `/rentals/create`, `/rentals` | форма и оформление аренды (только админ) |
+| GET | `/rentals/{rental}` | карточка аренды (всем авторизованным) |
+| POST | `/rentals/{rental}/return` | возврат и расчёт стоимости (только админ) |
 | GET | `/admin/users` | список пользователей (только админ) |
 
 ## Скриншоты

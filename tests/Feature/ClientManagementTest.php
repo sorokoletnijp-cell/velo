@@ -48,7 +48,7 @@ class ClientManagementTest extends TestCase
 
     public function test_staff_can_create_client(): void
     {
-        $this->actingAsUser();
+        $this->actingAsAdmin();
 
         $this->post(route('clients.store'), $this->payload())
             ->assertRedirect(route('clients.index'));
@@ -62,7 +62,7 @@ class ClientManagementTest extends TestCase
 
     public function test_duplicate_phone_fails_validation(): void
     {
-        $this->actingAsUser();
+        $this->actingAsAdmin();
         Client::factory()->create(['phone' => '+7 999 123-45-67']);
 
         $this->post(route('clients.store'), $this->payload())
@@ -73,7 +73,7 @@ class ClientManagementTest extends TestCase
 
     public function test_short_phone_fails_validation(): void
     {
-        $this->actingAsUser();
+        $this->actingAsAdmin();
 
         $this->post(route('clients.store'), $this->payload(['phone' => '12345']))
             ->assertSessionHasErrors('phone');
@@ -81,7 +81,7 @@ class ClientManagementTest extends TestCase
 
     public function test_staff_can_update_client(): void
     {
-        $this->actingAsUser();
+        $this->actingAsAdmin();
         $client = Client::factory()->create();
 
         $this->put(route('clients.update', $client), $this->payload([
@@ -99,7 +99,7 @@ class ClientManagementTest extends TestCase
 
     public function test_staff_can_block_and_unblock_client(): void
     {
-        $this->actingAsUser();
+        $this->actingAsAdmin();
         $client = Client::factory()->create();
 
         $this->post(route('clients.toggle-block', $client))->assertRedirect();

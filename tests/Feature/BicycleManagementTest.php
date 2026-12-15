@@ -58,14 +58,14 @@ class BicycleManagementTest extends TestCase
 
     public function test_create_page_loads(): void
     {
-        $this->actingAsUser();
+        $this->actingAsAdmin();
 
         $this->get(route('bicycles.create'))->assertOk()->assertSee('Новый велосипед');
     }
 
     public function test_staff_can_create_city_bike(): void
     {
-        $this->actingAsUser();
+        $this->actingAsAdmin();
 
         $response = $this->post(route('bicycles.store'), $this->cityPayload());
 
@@ -80,7 +80,7 @@ class BicycleManagementTest extends TestCase
 
     public function test_staff_can_create_mountain_bike(): void
     {
-        $this->actingAsUser();
+        $this->actingAsAdmin();
 
         $this->post(route('bicycles.store'), [
             'type' => 'mountain',
@@ -102,7 +102,7 @@ class BicycleManagementTest extends TestCase
 
     public function test_staff_can_create_ebike(): void
     {
-        $this->actingAsUser();
+        $this->actingAsAdmin();
 
         $this->post(route('bicycles.store'), [
             'type' => 'e_bike',
@@ -121,7 +121,7 @@ class BicycleManagementTest extends TestCase
 
     public function test_empty_brand_fails_validation(): void
     {
-        $this->actingAsUser();
+        $this->actingAsAdmin();
 
         $this->post(route('bicycles.store'), $this->cityPayload(['brand' => '']))
             ->assertSessionHasErrors('brand');
@@ -131,7 +131,7 @@ class BicycleManagementTest extends TestCase
 
     public function test_out_of_range_year_fails_validation(): void
     {
-        $this->actingAsUser();
+        $this->actingAsAdmin();
 
         $this->post(route('bicycles.store'), $this->cityPayload(['year' => 1989]))
             ->assertSessionHasErrors('year');
@@ -139,7 +139,7 @@ class BicycleManagementTest extends TestCase
 
     public function test_duplicate_serial_across_bike_tables_fails_validation(): void
     {
-        $this->actingAsUser();
+        $this->actingAsAdmin();
         MountainBike::factory()->create(['serial' => 'VLR-5000']);
 
         $this->post(route('bicycles.store'), $this->cityPayload(['serial' => 'VLR-5000']))
@@ -150,7 +150,7 @@ class BicycleManagementTest extends TestCase
 
     public function test_type_specific_fields_are_required(): void
     {
-        $this->actingAsUser();
+        $this->actingAsAdmin();
 
         $this->post(route('bicycles.store'), [
             'type' => 'mountain',
@@ -165,7 +165,7 @@ class BicycleManagementTest extends TestCase
 
     public function test_staff_can_update_bike(): void
     {
-        $this->actingAsUser();
+        $this->actingAsAdmin();
         $bike = CityBike::factory()->create();
 
         $this->put(route('bicycles.update', $bike), $this->cityPayload([
@@ -185,7 +185,7 @@ class BicycleManagementTest extends TestCase
     public function test_bike_photo_can_be_uploaded(): void
     {
         Storage::fake('bikes');
-        $this->actingAsUser();
+        $this->actingAsAdmin();
 
         $this->post(route('bicycles.store'), $this->cityPayload([
             'photo' => UploadedFile::fake()->image('bike.jpg'),
@@ -243,7 +243,7 @@ class BicycleManagementTest extends TestCase
 
     public function test_bike_can_be_sent_to_maintenance_and_back(): void
     {
-        $this->actingAsUser();
+        $this->actingAsAdmin();
         $bike = CityBike::factory()->create();
 
         $this->post(route('bicycles.toggle-maintenance', $bike))->assertRedirect();

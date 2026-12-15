@@ -12,23 +12,52 @@ use Illuminate\Support\Facades\Route;
 Route::get('/', [BaseController::class, 'index'])->name('home');
 
 Route::middleware('auth')->group(function (): void {
+    // Общие разделы: доступны и администратору, и обычному пользователю.
     Route::get('/dashboard', [DashboardController::class, 'getIndex'])->name('dashboard');
 
     Route::get('/profile', [ProfileController::class, 'edit'])->name('profile.edit');
     Route::patch('/profile', [ProfileController::class, 'update'])->name('profile.update');
     Route::delete('/profile', [ProfileController::class, 'destroy'])->name('profile.destroy');
 
-    Route::resource('bicycles', BicycleController::class);
-    Route::post('/bicycles/{bicycle}/maintenance', [BicycleController::class, 'toggleMaintenance'])
-        ->name('bicycles.toggle-maintenance');
+    Route::get('/clients', [ClientController::class, 'index'])->name('clients.index');
 
-    Route::resource('clients', ClientController::class)->except(['show']);
-    Route::post('/clients/{client}/toggle-block', [ClientController::class, 'toggleBlock'])
-        ->name('clients.toggle-block');
+    // Управление каталогом — только администратор.
+    // Группа объявлена раньше /bicycles/{bicycle}, чтобы /bicycles/create не попал в show.
+    Route::middleware('can:manage-bikes')->group(function (): void {
+        Route::get('/bicycles/create', [BicycleController::class, 'create'])->name('bicycles.create');
+        Route::post('/bicycles', [BicycleController::class, 'store'])->name('bicycles.store');
+        Route::get('/bicycles/{bicycle}/edit', [BicycleController::class, 'edit'])->name('bicycles.edit');
+        Route::put('/bicycles/{bicycle}', [BicycleController::class, 'update'])->name('bicycles.update');
+        Route::delete('/bicycles/{bicycle}', [BicycleController::class, 'destroy'])->name('bicycles.destroy');
+        Route::post('/bicycles/{bicycle}/maintenance', [BicycleController::class, 'toggleMaintenance'])
+            ->name('bicycles.toggle-maintenance');
+    });
 
-    Route::resource('rentals', RentalController::class)->only(['index', 'create', 'store', 'show']);
-    Route::post('/rentals/{rental}/return', [RentalController::class, 'returnItem'])
-        ->name('rentals.return');
+    Route::get('/bicycles', [BicycleController::class, 'index'])->name('bicycles.index');
+    Route::get('/bicycles/{bicycle}', [BicycleController::class, 'show'])->name('bicycles.show');
+
+    // Управление клиентами — только администратор.
+    Route::middleware('can:manage-clients')->group(function (): void {
+        Route::get('/clients/create', [ClientController::class, 'create'])->name('clients.create');
+        Route::post('/clients', [ClientController::class, 'store'])->name('clients.store');
+        Route::get('/clients/{client}/edit', [ClientController::class, 'edit'])->name('clients.edit');
+        Route::put('/clients/{client}', [ClientController::class, 'update'])->name('clients.update');
+        Route::delete('/clients/{client}', [ClientController::class, 'destroy'])->name('clients.destroy');
+        Route::post('/clients/{client}/toggle-block', [ClientController::class, 'toggleBlock'])
+            ->name('clients.toggle-block');
+    });
+
+    // Оформление и закрытие аренд — только администратор.
+    // /rentals/create должен идти раньше /rentals/{rental}.
+    Route::middleware('can:manage-rentals')->group(function (): void {
+        Route::get('/rentals/create', [RentalController::class, 'create'])->name('rentals.create');
+        Route::post('/rentals', [RentalController::class, 'store'])->name('rentals.store');
+        Route::post('/rentals/{rental}/return', [RentalController::class, 'returnItem'])
+            ->name('rentals.return');
+    });
+
+    Route::get('/rentals', [RentalController::class, 'index'])->name('rentals.index');
+    Route::get('/rentals/{rental}', [RentalController::class, 'show'])->name('rentals.show');
 
     Route::middleware('can:manage-users')->prefix('admin')->name('admin.')->group(function (): void {
         Route::get('/users', [AdminUserController::class, 'index'])->name('users.index');

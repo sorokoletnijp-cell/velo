@@ -42,8 +42,9 @@ class AppServiceProvider extends ServiceProvider
 
     public function boot(): void
     {
-        Gate::define('delete-bike', fn (User $user): bool => $user->isAdmin());
-        Gate::define('delete-client', fn (User $user): bool => $user->isAdmin());
+        Gate::define('manage-bikes', fn (User $user): bool => $user->isAdmin());
+        Gate::define('manage-clients', fn (User $user): bool => $user->isAdmin());
+        Gate::define('manage-rentals', fn (User $user): bool => $user->isAdmin());
         Gate::define('manage-users', fn (User $user): bool => $user->isAdmin());
 
         Route::bind(

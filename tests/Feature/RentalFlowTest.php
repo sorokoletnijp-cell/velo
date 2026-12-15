@@ -23,6 +23,11 @@ class RentalFlowTest extends TestCase
         $this->actingAs(User::factory()->create(['role' => 'user']));
     }
 
+    private function actingAsAdmin(): void
+    {
+        $this->actingAs(User::factory()->create(['role' => 'admin']));
+    }
+
     private function issue(Client $client, CityBike $bike, int $hours = 2): TestResponse
     {
         return $this->post(route('rentals.store'), [
@@ -34,7 +39,7 @@ class RentalFlowTest extends TestCase
 
     public function test_rental_can_be_issued(): void
     {
-        $this->actingAsUser();
+        $this->actingAsAdmin();
         $client = Client::factory()->create();
         $bike = CityBike::factory()->create();
 
@@ -51,7 +56,7 @@ class RentalFlowTest extends TestCase
 
     public function test_issued_bike_cannot_be_issued_twice(): void
     {
-        $this->actingAsUser();
+        $this->actingAsAdmin();
         $client = Client::factory()->create();
         $anotherClient = Client::factory()->create();
         $bike = CityBike::factory()->create();
@@ -64,7 +69,7 @@ class RentalFlowTest extends TestCase
 
     public function test_standard_client_limit_is_two_rentals(): void
     {
-        $this->actingAsUser();
+        $this->actingAsAdmin();
         $client = Client::factory()->create();
         $bikes = CityBike::factory()->count(3)->create();
 
@@ -77,7 +82,7 @@ class RentalFlowTest extends TestCase
 
     public function test_vip_client_gets_discount(): void
     {
-        $this->actingAsUser();
+        $this->actingAsAdmin();
         $client = Client::factory()->vip()->create();
         $bike = CityBike::factory()->create();
 
@@ -89,7 +94,7 @@ class RentalFlowTest extends TestCase
 
     public function test_blocked_client_cannot_rent(): void
     {
-        $this->actingAsUser();
+        $this->actingAsAdmin();
         $client = Client::factory()->blocked()->create();
         $bike = CityBike::factory()->create();
 
@@ -100,7 +105,7 @@ class RentalFlowTest extends TestCase
 
     public function test_low_battery_ebike_cannot_be_rented(): void
     {
-        $this->actingAsUser();
+        $this->actingAsAdmin();
         $client = Client::factory()->create();
         $bike = EBike::factory()->create(['battery_level' => 12]);
 
@@ -115,7 +120,7 @@ class RentalFlowTest extends TestCase
 
     public function test_bike_on_maintenance_cannot_be_rented(): void
     {
-        $this->actingAsUser();
+        $this->actingAsAdmin();
         $client = Client::factory()->create();
         $bike = CityBike::factory()->create(['status' => BikeStatus::Maintenance]);
 
@@ -126,7 +131,7 @@ class RentalFlowTest extends TestCase
 
     public function test_return_closes_rental_and_frees_bike(): void
     {
-        $this->actingAsUser();
+        $this->actingAsAdmin();
         $client = Client::factory()->create();
         $bike = CityBike::factory()->create();
         $this->issue($client, $bike, 1);
@@ -144,7 +149,7 @@ class RentalFlowTest extends TestCase
 
     public function test_overdue_return_charges_penalty(): void
     {
-        $this->actingAsUser();
+        $this->actingAsAdmin();
         $client = Client::factory()->create();
         $bike = CityBike::factory()->create();
         $this->issue($client, $bike, 2);
@@ -161,7 +166,7 @@ class RentalFlowTest extends TestCase
 
     public function test_rental_cannot_be_returned_twice(): void
     {
-        $this->actingAsUser();
+        $this->actingAsAdmin();
         $client = Client::factory()->create();
         $bike = CityBike::factory()->create();
         $this->issue($client, $bike, 1);
@@ -175,7 +180,7 @@ class RentalFlowTest extends TestCase
 
     public function test_invalid_rental_hours_fail_validation(): void
     {
-        $this->actingAsUser();
+        $this->actingAsAdmin();
         $client = Client::factory()->create();
         $bike = CityBike::factory()->create();
 
@@ -196,7 +201,7 @@ class RentalFlowTest extends TestCase
 
     public function test_rentals_index_and_show_pages_render(): void
     {
-        $this->actingAsUser();
+        $this->actingAsAdmin();
         $client = Client::factory()->create();
         $bike = CityBike::factory()->create();
         $this->issue($client, $bike);
@@ -209,7 +214,7 @@ class RentalFlowTest extends TestCase
 
     public function test_create_rental_page_renders(): void
     {
-        $this->actingAsUser();
+        $this->actingAsAdmin();
         Client::factory()->create();
         CityBike::factory()->create();
 

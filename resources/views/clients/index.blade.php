@@ -14,7 +14,9 @@
                 <input type="search" name="q" value="{{ $query }}" placeholder="Имя или телефон" autocomplete="off" />
             </label>
             <button type="submit" class="btn btn--ghost">Найти</button>
-            <a class="btn btn--primary" href="{{ route('clients.create') }}">+ Добавить клиента</a>
+            @can('manage-clients')
+                <a class="btn btn--primary" href="{{ route('clients.create') }}">+ Добавить клиента</a>
+            @endcan
         </form>
     </section>
 
@@ -23,7 +25,9 @@
             <div class="state__icon">🧑</div>
             <h3>{{ $query !== '' ? 'Никого не нашли' : 'Клиентов пока нет' }}</h3>
             <p>{{ $query !== '' ? 'Попробуйте другую часть имени или телефона.' : 'Зарегистрируйте клиента, чтобы выдавать ему велосипеды.' }}</p>
-            <a class="btn btn--primary" href="{{ route('clients.create') }}">Добавить клиента</a>
+            @can('manage-clients')
+                <a class="btn btn--primary" href="{{ route('clients.create') }}">Добавить клиента</a>
+            @endcan
         </div>
     @else
         <div class="grid">
@@ -51,15 +55,17 @@
                     </div>
                     <div class="client-card__foot">
                         <div class="btn-row">
-                            <a class="btn btn--ghost btn--sm" href="{{ route('rentals.create', ['client_id' => $client->id]) }}">Выдать</a>
-                            <a class="btn btn--ghost btn--sm" href="{{ route('clients.edit', $client) }}">Редактировать</a>
-                            <form method="POST" action="{{ route('clients.toggle-block', $client) }}">
-                                @csrf
-                                <button type="submit" class="btn btn--sm {{ $client->blocked ? 'btn--primary' : 'btn--danger' }}">
-                                    {{ $client->blocked ? 'Разблокировать' : 'Заблокировать' }}
-                                </button>
-                            </form>
-                            @can('delete-client')
+                            @can('manage-rentals')
+                                <a class="btn btn--ghost btn--sm" href="{{ route('rentals.create', ['client_id' => $client->id]) }}">Выдать</a>
+                            @endcan
+                            @can('manage-clients')
+                                <a class="btn btn--ghost btn--sm" href="{{ route('clients.edit', $client) }}">Редактировать</a>
+                                <form method="POST" action="{{ route('clients.toggle-block', $client) }}">
+                                    @csrf
+                                    <button type="submit" class="btn btn--sm {{ $client->blocked ? 'btn--primary' : 'btn--danger' }}">
+                                        {{ $client->blocked ? 'Разблокировать' : 'Заблокировать' }}
+                                    </button>
+                                </form>
                                 <form method="POST" action="{{ route('clients.destroy', $client) }}" data-confirm="Удалить клиента из базы?">
                                     @csrf
                                     @method('DELETE')

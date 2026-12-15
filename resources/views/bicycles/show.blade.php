@@ -9,17 +9,19 @@
             <p>{{ $bicycle->describe() }}</p>
         </div>
         <div class="toolbar">
-            @if ($bicycle->isAvailable())
-                <a class="btn btn--primary" href="{{ route('rentals.create', ['bicycle_id' => $bicycle->id]) }}">Выдать</a>
-            @endif
-            <a class="btn btn--ghost" href="{{ route('bicycles.edit', $bicycle) }}">Редактировать</a>
-            <form method="POST" action="{{ route('bicycles.toggle-maintenance', $bicycle) }}">
-                @csrf
-                <button type="submit" class="btn btn--ghost">
-                    {{ $bicycle->status === App\Enums\BikeStatus::Maintenance ? 'Вернуть в каталог' : 'На обслуживание' }}
-                </button>
-            </form>
-            @can('delete-bike')
+            @can('manage-rentals')
+                @if ($bicycle->isAvailable())
+                    <a class="btn btn--primary" href="{{ route('rentals.create', ['bicycle_id' => $bicycle->id]) }}">Выдать</a>
+                @endif
+            @endcan
+            @can('manage-bikes')
+                <a class="btn btn--ghost" href="{{ route('bicycles.edit', $bicycle) }}">Редактировать</a>
+                <form method="POST" action="{{ route('bicycles.toggle-maintenance', $bicycle) }}">
+                    @csrf
+                    <button type="submit" class="btn btn--ghost">
+                        {{ $bicycle->status === App\Enums\BikeStatus::Maintenance ? 'Вернуть в каталог' : 'На обслуживание' }}
+                    </button>
+                </form>
                 <form method="POST" action="{{ route('bicycles.destroy', $bicycle) }}" data-confirm="Удалить велосипед из каталога?">
                     @csrf
                     @method('DELETE')

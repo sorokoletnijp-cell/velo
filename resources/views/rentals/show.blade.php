@@ -11,12 +11,14 @@
         </div>
         <div class="toolbar">
             <a class="btn btn--ghost" href="{{ route('rentals.index') }}">← К арендам</a>
-            @if ($rental->isActive())
-                <form method="POST" action="{{ route('rentals.return', $rental) }}" data-confirm="Закрыть аренду и рассчитать стоимость?">
-                    @csrf
-                    <button type="submit" class="btn btn--primary">Вернуть велосипед</button>
-                </form>
-            @endif
+            @can('manage-rentals')
+                @if ($rental->isActive())
+                    <form method="POST" action="{{ route('rentals.return', $rental) }}" data-confirm="Закрыть аренду и рассчитать стоимость?">
+                        @csrf
+                        <button type="submit" class="btn btn--primary">Вернуть велосипед</button>
+                    </form>
+                @endif
+            @endcan
         </div>
     </section>
 
@@ -28,7 +30,7 @@
             </div>
             <ul class="specs specs--column">
                 <li><span>Велосипед</span><strong>@if ($rental->rentable)<a href="{{ route('bicycles.show', $rental->rentable) }}">{{ $rental->rentable->title() }}</a>@else — @endif</strong></li>
-                <li><span>Клиент</span><strong>@if ($rental->client)<a href="{{ route('clients.edit', $rental->client) }}">{{ $rental->client->full_name }}</a>@else — @endif</strong></li>
+                <li><span>Клиент</span><strong>@if ($rental->client)@can('manage-clients')<a href="{{ route('clients.edit', $rental->client) }}">{{ $rental->client->full_name }}</a>@else{{ $rental->client->full_name }}@endcan @else — @endif</strong></li>
                 <li><span>Выдан</span><strong>{{ $rental->started_at->format('d.m.Y H:i') }}</strong></li>
                 <li><span>Срок возврата</span><strong>{{ $rental->due_at->format('d.m.Y H:i') }}</strong></li>
                 <li><span>Возвращён</span><strong>{{ $rental->returned_at?->format('d.m.Y H:i') ?? '—' }}</strong></li>

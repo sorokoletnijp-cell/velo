@@ -116,7 +116,7 @@ class BicycleController extends Controller
 
     public function destroy(Bicycle $bicycle, PhotoUploader $photos): RedirectResponse
     {
-        Gate::authorize('delete-bike');
+        Gate::authorize('manage-bikes');
 
         if ($bicycle->activeRentals()->exists()) {
             return back()->with('error', 'Нельзя удалить велосипед: он выдан по активной аренде.');

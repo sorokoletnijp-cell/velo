@@ -28,7 +28,9 @@
             @if ($filters['q'] !== '' || $filters['type'] !== '')
                 <a class="btn btn--ghost" href="{{ route('bicycles.index') }}">Сбросить</a>
             @endif
-            <a class="btn btn--primary" href="{{ route('bicycles.create') }}">+ Добавить велосипед</a>
+            @can('manage-bikes')
+                <a class="btn btn--primary" href="{{ route('bicycles.create') }}">+ Добавить велосипед</a>
+            @endcan
         </form>
     </section>
 
@@ -36,8 +38,10 @@
         <div class="state">
             <div class="state__icon">🚲</div>
             <h3>В каталоге ничего не найдено</h3>
-            <p>{{ ($filters['q'] !== '' || $filters['type'] !== '') ? 'Измените запрос или сбросьте фильтр типа.' : 'Добавьте первый велосипед — он сразу появится на странице.' }}</p>
-            <a class="btn btn--primary" href="{{ route('bicycles.create') }}">Добавить велосипед</a>
+            <p>{{ ($filters['q'] !== '' || $filters['type'] !== '') ? 'Измените запрос или сбросьте фильтр типа.' : 'В каталоге пока нет велосипедов.' }}</p>
+            @can('manage-bikes')
+                <a class="btn btn--primary" href="{{ route('bicycles.create') }}">Добавить велосипед</a>
+            @endcan
         </div>
     @else
         <div class="grid">
@@ -59,11 +63,13 @@
                     </ul>
                     <div class="card__footer">
                         <span class="price">{{ $bike->rate()->format() }}<small>/час</small></span>
-                        @if ($bike->isAvailable())
-                            <a class="btn btn--primary btn--sm" href="{{ route('rentals.create', ['bicycle_id' => $bike->id]) }}">Выдать</a>
-                        @else
-                            <button class="btn btn--primary btn--sm" type="button" disabled title="{{ $bike->unavailableReason() }}">{{ $bike->availabilityLabel() }}</button>
-                        @endif
+                        @can('manage-rentals')
+                            @if ($bike->isAvailable())
+                                <a class="btn btn--primary btn--sm" href="{{ route('rentals.create', ['bicycle_id' => $bike->id]) }}">Выдать</a>
+                            @else
+                                <button class="btn btn--primary btn--sm" type="button" disabled title="{{ $bike->unavailableReason() }}">{{ $bike->availabilityLabel() }}</button>
+                            @endif
+                        @endcan
                     </div>
                 </article>
             @endforeach

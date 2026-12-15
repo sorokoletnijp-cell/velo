@@ -6,11 +6,20 @@
     <section class="section-head">
         <div>
             <h2>Обзор проката</h2>
-            <p>Ключевые показатели и последние операции.</p>
+            <p>
+                Ключевые показатели и последние операции.
+                @cannot('manage-rentals')
+                    <strong>Режим просмотра:</strong> оформление и возврат аренд доступны только администратору.
+                @endcannot
+            </p>
         </div>
         <div class="toolbar">
-            <a class="btn btn--primary" href="{{ route('rentals.create') }}">Оформить аренду</a>
-            <a class="btn btn--ghost" href="{{ route('bicycles.create') }}">Добавить велосипед</a>
+            @can('manage-rentals')
+                <a class="btn btn--primary" href="{{ route('rentals.create') }}">Оформить аренду</a>
+            @endcan
+            @can('manage-bikes')
+                <a class="btn btn--ghost" href="{{ route('bicycles.create') }}">Добавить велосипед</a>
+            @endcan
         </div>
     </section>
 
@@ -48,7 +57,7 @@
             <a href="{{ route('rentals.index') }}">Все аренды →</a>
         </div>
         @if ($recent->isEmpty())
-            <p class="empty">Аренд пока нет. Оформите первую аренду из каталога.</p>
+            <p class="empty">Аренд пока нет.</p>
         @else
             <div class="table-wrap">
                 <table class="table">

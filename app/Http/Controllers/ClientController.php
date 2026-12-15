@@ -71,7 +71,7 @@ class ClientController extends Controller
 
     public function destroy(Client $client): RedirectResponse
     {
-        Gate::authorize('delete-client');
+        Gate::authorize('manage-clients');
 
         if ($client->activeRentals()->exists()) {
             return back()->with('error', 'Нельзя удалить клиента: у него есть активные аренды.');
