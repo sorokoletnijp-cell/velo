@@ -1,0 +1,308 @@
+# ВелоПрокат — проект по ООП на Laravel (вариант 19)
+
+Учебный проект по предметной области «Прокат велосипедов»: велосипеды, клиенты и аренды.
+Серверная часть написана на **PHP 8.5 + Laravel 13.46**, интерфейс — на Blade-шаблонах,
+данные по умолчанию хранятся в **SQLite** (MySQL поддерживается), тесты — PHPUnit.
+
+Структура аутентификации приведена к виду референсного проекта
+[mikhalkevich/oop_laravel](https://github.com/mikhalkevich/oop_laravel):
+`routes/auth.php`, контроллеры `app/Http/Controllers/Auth`, профиль, гостевой и основной
+layout, компоненты Blade и формы входа/регистрации/восстановления пароля.
+
+## Стек
+
+| Слой | Технологии |
+| --- | --- |
+| Язык | PHP 8.5 (strict types, enum, readonly, типизация) |
+| Фреймворк | Laravel 13.46 (MVC, Eloquent, Blade, Artisan) |
+| База данных | SQLite по умолчанию, MySQL (Laragon/HeidiSQL) — опционально |
+| Фронтенд | Blade + CSS + небольшой JS без сборщика (`public/css`, `public/js`) |
+| Тесты | PHPUnit 12 (77 тестов, 218 проверок) |
+| Пакеты | Composer (laravel/framework, phpunit, faker, pint, boost) |
+
+## Что уже установлено на этом ПК
+
+Установлены переносные версии инструментов и добавлены в пользовательский `PATH`:
+
+| Инструмент | Версия | Путь |
+| --- | --- | --- |
+| PHP | 8.5.13 | `C:\Users\vboxuser\bin\php\php.exe` |
+| Composer | 2.11.4 | `C:\Users\vboxuser\bin\composer.bat` |
+| Git | 2.56.1 | `C:\Users\vboxuser\bin\git\cmd\git.exe` |
+| Node.js / npm | 24.11.1 / 11.6.2 | `C:\Users\vboxuser\bin\node\` |
+
+После изменения `PATH` откройте **новый** терминал. Проверить установку:
+
+```powershell
+php -v
+composer --version
+git --version
+node --version
+```
+
+## Быстрый старт (SQLite, без MySQL)
+
+1. Откройте новый терминал в папке проекта.
+2. Установите PHP-зависимости (если папки `vendor` ещё нет):
+
+```powershell
+composer install
+```
+
+3. Если нет файла `.env`, создайте его и сгенерируйте ключ:
+
+```powershell
+copy .env.example .env
+php artisan key:generate
+```
+
+4. Создайте файл базы SQLite (если его ещё нет) и заполните базу демо-данными:
+
+```powershell
+New-Item -ItemType File -Path database\database.sqlite -Force
+php artisan migrate:fresh --seed
+```
+
+5. Запустите сервер:
+
+```powershell
+start.bat
+```
+
+Файл `start.bat` запускает встроенный сервер PHP с маршрутизатором `public/router.php`
+на `http://127.0.0.1:8000/`. Вручную то же самое:
+
+```powershell
+cd public
+php -S 127.0.0.1:8000 router.php
+```
+
+Остановить сервер — `Ctrl+C`.
+
+### Демо-доступ
+
+| Роль | Email | Пароль | Возможности |
+| --- | --- | --- | --- |
+| Администратор | `admin@velorent.test` | `password` | всё, что может пользователь, плюс удаление велосипедов/клиентов и раздел «Пользователи» |
+| Пользователь | `user@velorent.test` | `password` | обзор, каталог, клиенты, выдача и возврат аренд, профиль |
+
+Новый пользователь, зарегистрированный через форму регистрации, получает роль `user`.
+Права администратора проверяются через Gate: `delete-bike`, `delete-client`, `manage-users`.
+Раздел «Пользователи» доступен только администратору (`/admin/users`, middleware `can:manage-users`).
+
+### Демонстрационные данные
+
+8 велосипедов трёх типов (городские, горные, электро), 4 клиента, 2 активные аренды
+и 1 закрытая аренда с просрочкой. Электровелосипед Shulz E-Goa имеет заряд 12% и
+недоступен для выдачи, горный Scott Aspect 970 — на обслуживании.
+
+## Запуск с MySQL (необязательно)
+
+Если нужен MySQL (например, Laragon/HeidiSQL):
+
+```dotenv
+DB_CONNECTION=mysql
+DB_HOST=127.0.0.1
+DB_PORT=3306
+DB_DATABASE=velorent
+DB_USERNAME=root
+DB_PASSWORD=
+```
+
+Создайте базу `velorent`, затем выполните `php artisan migrate:fresh --seed`.
+По умолчанию проект настроен на SQLite и запускается без MySQL.
+
+## Тесты
+
+```powershell
+php vendor/bin/phpunit
+```
+
+Ожидаемый результат: `OK (77 tests, 218 assertions)`.
+
+Покрытие:
+
+| Файл | Что проверяет |
+| --- | --- |
+| tests/Feature/AuthTest.php | вход, выход, гости, пароли |
+| tests/Feature/Auth/RegistrationTest.php | регистрация и роль по умолчанию `user` |
+| tests/Feature/AdminAccessTest.php | админский раздел, обычный пользователь, демо-учётки |
+| tests/Feature/ProfileTest.php | профиль, смена пароля, удаление аккаунта |
+| tests/Feature/PasswordResetTest.php | восстановление пароля |
+| tests/Feature/BicycleManagementTest.php | CRUD велосипедов, валидация, фото, обслуживание, права |
+| tests/Feature/ClientManagementTest.php | CRUD клиентов, телефон, блокировка, удаление |
+| tests/Feature/RentalFlowTest.php | выдача, лимиты, VIP-скидка, возврат, пеня, ошибки |
+| tests/Unit/MoneyTest.php | денежный объект-значение |
+| tests/Unit/PricingTest.php | часы, скидка, пеня, декораторы |
+| tests/Unit/RentalPolicyTest.php | политики тарифов, блокировка, заряд |
+
+## Структура
+
+```text
+app/
+├── Enums/                 BikeStatus, ClientTier, RentalStatus
+├── Events/                RentalOpened, RentalClosed
+├── Exceptions/            RentalException и наследники
+├── Factories/             BikeFactory (тип -> класс)
+├── Http/
+│   ├── Controllers/
+│   │   ├── Auth/          Breeze-контроллеры входа, регистрации, паролей, email
+│   │   ├── Admin/         UserController (список пользователей, только админ)
+│   │   ├── BaseController.php, ProfileController.php, DashboardController.php
+│   │   └── BicycleController, ClientController, RentalController
+│   └── Requests/          FormRequest: Bike, Client, Rental, Auth/Login, ProfileUpdate
+├── Listeners/             журналирование событий аренды
+├── Models/                Bicycle (abstract), CityBike, MountainBike, EBike, Client, Rental, User
+│   └── Concerns/          HasAvailability (типаж состояния)
+├── Observers/             BicycleObserver, RentalObserver
+├── Policies/              RentalPolicyInterface, StandardPolicy, VipPolicy, PolicyFactory
+├── Pricing/               PriceCalculatorInterface, декораторы Base/Discount/LateFee
+├── Providers/             привязки интерфейсов, Gate, Route::bind, наблюдатели
+├── Repositories/          BicycleRepositoryInterface, EloquentBicycleRepository
+├── Rules/                 UniqueBikeSerial
+├── Services/              RentalService, PhotoUploader
+├── Support/               Money, RentalPrice, RentalDecision, RussianPlural
+└── View/Components/       AppLayout, GuestLayout (Blade-компоненты)
+config/                    конфигурация Laravel
+database/
+├── migrations/            users+role, city_bikes, mountain_bikes, ebikes, clients, rentals
+├── factories/             CityBike, MountainBike, EBike, Client, User
+└── seeders/               DatabaseSeeder, UserSeeder, DemoSeeder
+lang/ru/                   русские переводы auth, passwords, validation
+resources/views/
+├── layouts/               app, guest, navigation
+├── components/            компоненты Breeze (кнопки, поля, модальные окна и т.д.)
+├── auth/                  login, register, forgot-password, reset-password, confirm-password, verify-email
+├── profile/               edit + partials
+├── admin/users/           список пользователей (админ)
+├── bicycles/, clients/, rentals/, dashboard, welcome
+routes/web.php             маршруты приложения
+routes/auth.php            Breeze-маршруты аутентификации
+public/css/app.css         стили
+public/js/app.js           динамические поля типа, предпросмотр стоимости, подтверждения
+public/router.php          маршрутизатор встроенного сервера PHP
+start.bat                  запуск сервера
+tests/                     PHPUnit: Unit + Feature
+```
+
+## ООП в PHP: что где используется
+
+| Тема из теории | Реализация |
+| --- | --- |
+| Классы, свойства, методы, инкапсуляция | Eloquent-модели, `$fillable`, `casts()`, приватные зависимости сервисов |
+| Наследование и полиморфизм | `Bicycle` (abstract) → `CityBike`, `MountainBike`, `EBike`; полиморфная связь `rentable` (morphTo/morphMany) |
+| Абстрактные классы и методы | `Bicycle`, `AbstractRentalPolicy`, шаблонный метод `evaluate()` |
+| Интерфейсы | `RentalPolicyInterface`, `PriceCalculatorInterface`, `BicycleRepositoryInterface` |
+| Типажи | `HasAvailability` (переходы статусов), `HasFactory`, `SerializesModels` |
+| Магические методы | `__toString()` у Bicycle/Client/Rental, `__invoke()` и `__debugInfo()` у Money |
+| Статические методы и константы | `BikeFactory::create()`, `LateFeeDecorator::LATE_MULTIPLIER`, enum-константы |
+| Исключения | `RentalException` и наследники; в контроллерах превращаются в понятные сообщения |
+| Пространства имён и Composer | PSR-4 `App\`, `Database\`, `Tests\`; автозагрузка Composer |
+| Спецификаторы доступа, final, readonly | `final class Money`, `readonly`-свойства, конструкторы с продвижением свойств |
+
+## Laravel: что где используется
+
+| Раздел теории | Реализация |
+| --- | --- |
+| Маршрутизация | `routes/web.php`, `routes/auth.php`, ресурсные маршруты, `Route::bind('bicycle', ...)` |
+| Контроллеры | `BicycleController`, `ClientController`, `RentalController`, `DashboardController`, `ProfileController`, `Auth\*` |
+| Представления | Blade: `layouts/app.blade.php`, `layouts/guest.blade.php`, `layouts/navigation.blade.php`, компоненты, формы и карточки |
+| База данных и миграции | 6 миграций: `city_bikes`, `mountain_bikes`, `ebikes`, `clients`, `rentals`, роль пользователя |
+| Модели и связи | `morphTo`, `morphMany`, `hasMany/belongsTo`, `withCount('activeRentals')`, локальные scope `active()` и `overdue()` |
+| Загрузка данных | `DatabaseSeeder`, `UserSeeder`, `DemoSeeder` |
+| События моделей | `BicycleObserver`, `RentalObserver` |
+| События и слушатели | `RentalOpened` / `RentalClosed` → `LogRentalOpened` / `LogRentalClosed` |
+| Middleware | `auth` на рабочих маршрутах, `guest` для входа/регистрации, `can:manage-users` для админ-раздела |
+| Авторизация | `Gate::define('delete-bike' / 'delete-client' / 'manage-users', ...)`, `@can`, роль пользователя |
+| Аутентификация | Breeze-структура: `routes/auth.php`, `Auth\*`, сессии, восстановление пароля, подтверждение email |
+| Запросы и ответы | FormRequest (валидация, сообщения), редиректы и flash-сообщения |
+| Провайдеры и DI | `AppServiceProvider`: привязки репозитория и калькулятора, singleton, Gate |
+| Внедрение зависимостей | конструкторы контроллеров, `RentalService`, `PolicyFactory` |
+| Загрузка изображений | `PhotoUploader`, диск `bikes` (`public/bikes`), правило `image|mimes|max` |
+| Artisan и Composer | `php artisan migrate`, `seed`, `route:list`; зависимости через Composer |
+
+## Шаблоны проектирования
+
+| Шаблон | Где |
+| --- | --- |
+| Factory Method / Factory | `BikeFactory`, `PolicyFactory` |
+| Strategy | `RentalPolicyInterface`, `PriceCalculatorInterface` |
+| Decorator | `DiscountDecorator` и `LateFeeDecorator` поверх `BaseRentCalculator` |
+| Repository | `BicycleRepositoryInterface` / `EloquentBicycleRepository` |
+| Observer | наблюдатели Eloquent, события и слушатели |
+| Template Method | `AbstractRentalPolicy::evaluate()` вызывает абстрактные `maxActive()` и `discount()` |
+| State | `BikeStatus` + типаж `HasAvailability` |
+| Singleton | привязки `singleton()` в `AppServiceProvider` |
+| Facade | фасады Laravel (`DB`, `Auth`, `Storage`, `Log`) |
+| Builder | построитель запросов Eloquent, `when()`, локальные scope |
+
+## SOLID
+
+- **SRP** — домен, валидация, HTTP, хранение и представление разделены по слоям.
+- **OCP** — новый тип велосипеда добавляется классом и строкой в `BikeFactory`, новый тариф — политикой.
+- **LSP** — наследники `Bicycle` взаимозаменяемы в полиморфной связи.
+- **ISP** — узкие интерфейсы политик, цен и репозитория.
+- **DIP** — сервисы зависят от интерфейсов, привязки в провайдере.
+
+## Правила предметной области
+
+| Правило | Где проверяется |
+| --- | --- |
+| Велосипед не выдаётся дважды | `RentalService::issue()` (блокировка строки и активные аренды), `RentalPolicy` |
+| Лимит: «Стандарт» — 2, VIP — 4 | `StandardPolicy`, `VipPolicy` |
+| VIP-скидка 10% | `VipPolicy` → поле `discount` аренды |
+| Заблокированный клиент не получает велосипед | `AbstractRentalPolicy::evaluate()` |
+| Электровелосипед с зарядом ниже 20% не выдаётся | `EBike::technicalUnavailableReason()` |
+| Велосипед на обслуживании недоступен | `HasAvailability` |
+| Стоимость: часы × ставка, минимум 1 час | `BaseRentCalculator`, `Rental::billableHours()` |
+| Просрочка: пеня 1,5 ставки за каждый начатый час | `LateFeeDecorator`, `Rental::lateHours()` |
+| Нельзя вернуть закрытую аренду | `RentalService::returnItem()` |
+| Нельзя удалить велосипед/клиента с активной арендой | контроллеры + проверка связанных аренд |
+| Серийный номер уникален среди всех типов | `UniqueBikeSerial` |
+| Инварианты полей: год 1990…2026, ставка ≥ 100 ₽/час, телефон ≥ 10 цифр | FormRequest + доменные проверки |
+
+## Маршруты
+
+| Метод | Путь | Действие |
+| --- | --- | --- |
+| GET | `/` | приветственная страница или редирект на обзор |
+| GET/POST | `/login` | форма и аутентификация |
+| GET/POST | `/register` | регистрация обычного пользователя |
+| GET/POST | `/forgot-password` | запрос ссылки для сброса пароля |
+| GET/POST | `/reset-password/{token}` | сброс пароля |
+| POST | `/logout` | выход |
+| GET | `/dashboard` | сводка |
+| GET | `/profile`, POST/PATCH/DELETE | профиль, смена данных, удаление аккаунта |
+| GET | `/bicycles` | каталог, фильтры `type`, `q`, `sort` |
+| GET/POST | `/bicycles/create`, `/bicycles` | форма и создание |
+| GET/PUT/DELETE | `/bicycles/{bicycle}` | просмотр, изменение, удаление (только админ) |
+| POST | `/bicycles/{bicycle}/maintenance` | перевод на обслуживание и обратно |
+| GET/POST | `/clients`, `/clients/create` | список и создание клиентов |
+| GET/PUT/DELETE | `/clients/{client}` | изменение, удаление (только админ) |
+| POST | `/clients/{client}/toggle-block` | блокировка/разблокировка |
+| GET/POST | `/rentals`, `/rentals/create` | список и оформление аренды |
+| GET | `/rentals/{rental}` | карточка аренды |
+| POST | `/rentals/{rental}/return` | возврат и расчёт стоимости |
+| GET | `/admin/users` | список пользователей (только админ) |
+
+## Скриншоты
+
+![Каталог](docs/screenshots/catalog.png)
+![Клиенты](docs/screenshots/clients.png)
+![Аренды](docs/screenshots/rentals.png)
+![Форма велосипеда](docs/screenshots/bicycle_form.png)
+
+Полный отчёт: [docs/Отчет_ВелоПрокат_Laravel.docx](docs/Отчет_ВелоПрокат_Laravel.docx).
+
+## Устранение неполадок
+
+| Симптом | Что делать |
+| --- | --- |
+| `php` не найден | откройте новый терминал; PHP лежит в `C:\Users\vboxuser\bin\php\php.exe` |
+| `Database file does not exist` | создайте `database\database.sqlite` и выполните `php artisan migrate:fresh --seed` |
+| `SQLSTATE[HY000] [1045] Access denied` | выбран MySQL: проверьте `DB_USERNAME`/`DB_PASSWORD` в `.env` |
+| `419 Page Expired` | проверьте `APP_KEY`, `SESSION_DRIVER` и наличие `@csrf` в формах |
+| Порт 8000 занят | `php -S 127.0.0.1:8001 router.php` из папки `public` |
+| Фото не открывается | файлы лежат в `public/bikes`; проверьте права на запись и `APP_URL` |
+| Нужно сбросить базу | `php artisan migrate:fresh --seed` |
+| Не обновляются стили/шаблоны | `php artisan view:clear` и обновите страницу (`Ctrl+F5`) |
