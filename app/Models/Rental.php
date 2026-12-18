@@ -64,6 +64,48 @@ class Rental extends Model implements Stringable
         return $this->isActive() && $this->due_at->lessThan($at ?? now());
     }
 
+    /**
+     * Секунды до возврата. Отрицательное значение — просрочка.
+     */
+    public function secondsLeft(?CarbonInterface $at = null): int
+    {
+        return $this->due_at->getTimestamp() - ($at ?? now())->getTimestamp();
+    }
+
+    /**
+     * Округлённое количество часов до возврата (вверх), отрицательное — просрочка.
+     */
+    public function remainingHours(?CarbonInterface $at = null): int
+    {
+        return (int) ceil($this->secondsLeft($at) / 3600);
+    }
+
+    /**
+     * Человекочитаемый остаток: «2 ч 30 мин», «45 мин» или «Просрочено на 1 ч 05 мин».
+     */
+    public function remainingLabel(?CarbonInterface $at = null): string
+    {
+        $seconds = $this->secondsLeft($at);
+
+        if ($seconds < 0) {
+            return 'Просрочено на '.$this->formatDuration(abs($seconds));
+        }
+
+        return $this->formatDuration($seconds);
+    }
+
+    private function formatDuration(int $seconds): string
+    {
+        $hours = intdiv($seconds, 3600);
+        $minutes = intdiv($seconds % 3600, 60);
+
+        if ($hours > 0) {
+            return sprintf('%d ч %02d мин', $hours, $minutes);
+        }
+
+        return sprintf('%d мин', $minutes);
+    }
+
     public function status(?CarbonInterface $at = null): RentalStatus
     {
         if (! $this->isActive()) {

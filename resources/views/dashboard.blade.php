@@ -9,17 +9,26 @@
             <p>
                 @if ($isAdmin)
                     Ключевые показатели и последние операции.
+                @elseif (auth()->user()->isOperator())
+                    <strong>Оператор:</strong> сроки аренд всех пользователей — в разделе «Сроки аренд».
                 @else
-                    <strong>Мои аренды:</strong> здесь показана только ваша история аренд. Оформление и возврат выполняет администратор.
+                    <strong>Мои аренды:</strong> здесь показана только ваша история аренд. Вы можете арендовать велосипед из каталога; возврат выполняет администратор.
                 @endif
             </p>
         </div>
         <div class="toolbar">
             @can('manage-rentals')
                 <a class="btn btn--primary" href="{{ route('rentals.create') }}">Оформить аренду</a>
+            @else
+                @if (auth()->user()->client)
+                    <a class="btn btn--primary" href="{{ route('rentals.create') }}">Арендовать велосипед</a>
+                @endif
             @endcan
             @can('manage-bikes')
                 <a class="btn btn--ghost" href="{{ route('bicycles.create') }}">Добавить велосипед</a>
+            @endcan
+            @can('view-rental-deadlines')
+                <a class="btn btn--ghost" href="{{ route('rentals.remaining') }}">Сроки аренд</a>
             @endcan
         </div>
     </section>

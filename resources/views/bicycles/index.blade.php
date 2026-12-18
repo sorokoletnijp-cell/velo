@@ -20,9 +20,16 @@
                 @endforeach
             </select>
             <select name="sort" class="control" aria-label="Сортировка">
-                <option value="model" @selected($filters['sort'] === 'model')>По названию</option>
-                <option value="rate" @selected($filters['sort'] === 'rate')>По ставке</option>
-                <option value="year" @selected($filters['sort'] === 'year')>По году</option>
+                <option value="model" @selected($filters['sort'] === 'model')>Название (А–Я)</option>
+                <option value="title_desc" @selected($filters['sort'] === 'title_desc')>Название (Я–А)</option>
+                <option value="rate" @selected($filters['sort'] === 'rate')>Сначала дешёвые</option>
+                <option value="rate_desc" @selected($filters['sort'] === 'rate_desc')>Сначала дорогие</option>
+                <option value="year" @selected($filters['sort'] === 'year')>Сначала новые</option>
+                <option value="year_asc" @selected($filters['sort'] === 'year_asc')>Сначала старые</option>
+                <option value="status" @selected($filters['sort'] === 'status')>Свободные сначала</option>
+                <option value="type" @selected($filters['sort'] === 'type')>По типу</option>
+                <option value="station" @selected($filters['sort'] === 'station')>По пункту проката</option>
+                <option value="serial" @selected($filters['sort'] === 'serial')>По серийному номеру</option>
             </select>
             <button type="submit" class="btn btn--ghost">Найти</button>
             @if ($filters['q'] !== '' || $filters['type'] !== '')
@@ -63,13 +70,19 @@
                     </ul>
                     <div class="card__footer">
                         <span class="price">{{ $bike->rate()->format() }}<small>/час</small></span>
-                        @can('manage-rentals')
-                            @if ($bike->isAvailable())
+                        @if ($bike->isAvailable())
+                            @can('manage-rentals')
                                 <a class="btn btn--primary btn--sm" href="{{ route('rentals.create', ['bicycle_id' => $bike->id]) }}">Выдать</a>
                             @else
+                                @if (auth()->user()->client)
+                                    <a class="btn btn--primary btn--sm" href="{{ route('rentals.create', ['bicycle_id' => $bike->id]) }}">Арендовать</a>
+                                @endif
+                            @endcan
+                        @else
+                            @can('manage-rentals')
                                 <button class="btn btn--primary btn--sm" type="button" disabled title="{{ $bike->unavailableReason() }}">{{ $bike->availabilityLabel() }}</button>
-                            @endif
-                        @endcan
+                            @endcan
+                        @endif
                     </div>
                 </article>
             @endforeach

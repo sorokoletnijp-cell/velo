@@ -46,11 +46,18 @@ Route::middleware('auth')->group(function (): void {
             ->name('clients.toggle-block');
     });
 
-    // Оформление и закрытие аренд — только администратор.
-    // /rentals/create должен идти раньше /rentals/{rental}.
+    // Оформление аренды доступно всем авторизованным:
+    // администратор выбирает клиента, обычный пользователь арендует для себя.
+    // /rentals/create и /rentals/remaining должны идти раньше /rentals/{rental}.
+    Route::get('/rentals/create', [RentalController::class, 'create'])->name('rentals.create');
+    Route::post('/rentals', [RentalController::class, 'store'])->name('rentals.store');
+
+    Route::middleware('can:view-rental-deadlines')->group(function (): void {
+        Route::get('/rentals/remaining', [RentalController::class, 'remaining'])->name('rentals.remaining');
+    });
+
+    // Закрытие аренды по-прежнему только для администратора.
     Route::middleware('can:manage-rentals')->group(function (): void {
-        Route::get('/rentals/create', [RentalController::class, 'create'])->name('rentals.create');
-        Route::post('/rentals', [RentalController::class, 'store'])->name('rentals.store');
         Route::post('/rentals/{rental}/return', [RentalController::class, 'returnItem'])
             ->name('rentals.return');
     });

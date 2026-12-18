@@ -16,11 +16,19 @@ class StoreRentalRequest extends FormRequest
     /** @return array<string, array<int, string>> */
     public function rules(): array
     {
-        return [
-            'client_id' => ['required', 'integer', 'exists:clients,id'],
+        $rules = [
             'bicycle_id' => ['required', 'integer'],
             'hours' => ['required', 'integer', 'between:1,168'],
         ];
+
+        // Администратор оформляет аренду на выбранного клиента.
+        // Обычный пользователь арендует только для своего клиентского профиля:
+        // client_id из запроса в этом случае игнорируется.
+        if ($this->user()?->isAdmin()) {
+            $rules['client_id'] = ['required', 'integer', 'exists:clients,id'];
+        }
+
+        return $rules;
     }
 
     /** @return array<string, string> */

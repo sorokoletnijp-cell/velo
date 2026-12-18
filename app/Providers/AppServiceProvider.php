@@ -78,6 +78,12 @@ class AppServiceProvider extends ServiceProvider
                 || $rental->client?->user_id === $user->id,
         );
 
+        // Таблица сроков аренд всех пользователей доступна администратору и оператору.
+        Gate::define(
+            'view-rental-deadlines',
+            fn (User $user): bool => $user->isAdmin() || $user->isOperator(),
+        );
+
         Route::bind(
             'bicycle',
             fn (string $value) => $this->app->make(BicycleRepositoryInterface::class)->findOrFail((int) $value),

@@ -14,9 +14,14 @@
             @can('manage-clients')
                 <a class="tab {{ request()->routeIs('clients.*') ? 'is-active' : '' }}" href="{{ route('clients.index') }}">Клиенты</a>
             @endcan
-            <a class="tab {{ request()->routeIs('rentals.*') ? 'is-active' : '' }}" href="{{ route('rentals.index') }}">
-                @can('manage-rentals') Аренды @else Мои аренды @endcan
-            </a>
+            @unless (auth()->user()->isOperator())
+                <a class="tab {{ request()->routeIs('rentals.index', 'rentals.show') ? 'is-active' : '' }}" href="{{ route('rentals.index') }}">
+                    @can('manage-rentals') Аренды @else Мои аренды @endcan
+                </a>
+            @endunless
+            @can('view-rental-deadlines')
+                <a class="tab {{ request()->routeIs('rentals.remaining') ? 'is-active' : '' }}" href="{{ route('rentals.remaining') }}">Сроки аренд</a>
+            @endcan
             @can('manage-users')
                 <a class="tab {{ request()->routeIs('admin.*') ? 'is-active' : '' }}" href="{{ route('admin.users.index') }}">Пользователи</a>
             @endcan

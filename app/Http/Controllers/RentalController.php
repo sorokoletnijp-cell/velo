@@ -58,7 +58,21 @@ class RentalController extends Controller
 
     public function create(Request $request): View
     {
-        $clients = Client::query()->withCount('activeRentals')->orderBy('full_name')->get();
+        $user = $request->user();
+        $isAdmin = $user->isAdmin();
+
+        if ($isAdmin) {
+            $clients = Client::query()->withCount('activeRentals')->orderBy('full_name')->get();
+            $selectedClient = $request->integer('client_id');
+        } else {
+            // Обычный пользователь арендует только для своего клиентского профиля.
+            $client = $user->client;
+            abort_if($client === null, 403, 'Для самостоятельной аренды нужен клиентский профиль.');
+
+            $client->loadCount('activeRentals');
+            $clients = collect([$client]);
+            $selectedClient = $client->id;
+        }
 
         return view('rentals.create', [
             'bikes' => $this->bikes->search()->filter(fn (Bicycle $bike): bool => $bike->isAvailable())->values(),
@@ -66,14 +80,23 @@ class RentalController extends Controller
             'limits' => $clients->mapWithKeys(fn (Client $client) => [$client->id => $this->policies->forClient($client)->maxActive()]),
             'discounts' => $clients->mapWithKeys(fn (Client $client) => [$client->id => $this->policies->forClient($client)->discount()]),
             'selectedBike' => $request->integer('bicycle_id'),
-            'selectedClient' => $request->integer('client_id'),
+            'selectedClient' => $selectedClient,
+            'isAdmin' => $isAdmin,
         ]);
     }
 
     public function store(StoreRentalRequest $request): RedirectResponse
     {
+        $user = $request->user();
         $bike = $this->bikes->findOrFail($request->integer('bicycle_id'));
-        $client = Client::query()->findOrFail($request->integer('client_id'));
+
+        if ($user->isAdmin()) {
+            $client = Client::query()->findOrFail($request->integer('client_id'));
+        } else {
+            // client_id из запроса игнорируется: пользователь арендует только на себя.
+            $client = $user->client;
+            abort_if($client === null, 403, 'Для самостоятельной аренды нужен клиентский профиль.');
+        }
 
         try {
             $rental = $this->rentals->issue($client, $bike, $request->integer('hours'));
@@ -82,6 +105,19 @@ class RentalController extends Controller
         }
 
         return redirect()->route('rentals.show', $rental)->with('success', 'Аренда оформлена.');
+    }
+
+    public function remaining(): View
+    {
+        Gate::authorize('view-rental-deadlines');
+
+        return view('rentals.remaining', [
+            'rentals' => Rental::query()
+                ->active()
+                ->with(['rentable', 'client.user'])
+                ->orderBy('due_at')
+                ->get(),
+        ]);
     }
 
     public function show(Request $request, Rental $rental): View

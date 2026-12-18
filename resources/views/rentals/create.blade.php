@@ -5,8 +5,14 @@
 @section('content')
     <section class="section-head">
         <div>
-            <h2>Оформление аренды</h2>
-            <p>Сервер проверит доступность велосипеда, блокировку клиента, лимит тарифа и заряд электровелосипеда.</p>
+            <h2>{{ $isAdmin ? 'Оформление аренды' : 'Аренда велосипеда' }}</h2>
+            <p>
+                @if ($isAdmin)
+                    Сервер проверит доступность велосипеда, блокировку клиента, лимит тарифа и заряд электровелосипеда.
+                @else
+                    Вы арендуете велосипед для себя. Сервер проверит доступность, лимит вашего тарифа и заряд электровелосипеда.
+                @endif
+            </p>
         </div>
         <a class="btn btn--ghost" href="{{ route('rentals.index') }}">← К арендам</a>
     </section>
@@ -26,8 +32,10 @@
             <div class="form-row">
                 <label class="field">
                     <span>Клиент</span>
-                    <select name="client_id" id="rental-client">
-                        <option value="">— выберите клиента —</option>
+                    <select name="client_id" id="rental-client" @disabled(! $isAdmin)>
+                        @if ($isAdmin)
+                            <option value="">— выберите клиента —</option>
+                        @endif
                         @foreach ($clients as $client)
                             @php($isBlocked = $client->blocked)
                             @php($limit = $limits[$client->id] ?? 0)
@@ -41,6 +49,9 @@
                             </option>
                         @endforeach
                     </select>
+                    @if (! $isAdmin)
+                        <p class="hint">Клиент определяется по вашему профилю автоматически.</p>
+                    @endif
                     @error('client_id')
                         <p class="field__error">{{ $message }}</p>
                     @enderror
@@ -81,7 +92,7 @@
             <p class="hint">Стоимость считается по фактическому времени: каждый начатый час оплачивается, просрочка — пеня 1,5 ставки за каждый начатый час просрочки.</p>
 
             <div class="form-actions">
-                <button type="submit" class="btn btn--primary">Оформить аренду</button>
+                <button type="submit" class="btn btn--primary">{{ $isAdmin ? 'Оформить аренду' : 'Арендовать велосипед' }}</button>
                 <a class="btn btn--ghost" href="{{ route('rentals.index') }}">Отмена</a>
             </div>
         </form>

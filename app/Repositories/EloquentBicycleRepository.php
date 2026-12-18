@@ -41,8 +41,21 @@ final class EloquentBicycleRepository implements BicycleRepositoryInterface
         }
 
         $sorted = match ($sort) {
+            'title_desc' => $bikes->sortByDesc(fn (Bicycle $bike): string => mb_strtolower($bike->title())),
             'rate' => $bikes->sortBy(fn (Bicycle $bike): float => (float) $bike->hourly_rate),
+            'rate_desc' => $bikes->sortByDesc(fn (Bicycle $bike): float => (float) $bike->hourly_rate),
             'year' => $bikes->sortByDesc(fn (Bicycle $bike): int => $bike->year),
+            'year_asc' => $bikes->sortBy(fn (Bicycle $bike): int => $bike->year),
+            'status' => $bikes->sortBy(
+                fn (Bicycle $bike): string => ($bike->isAvailable() ? '0' : '1').' '.mb_strtolower($bike->title()),
+            ),
+            'type' => $bikes->sortBy(
+                fn (Bicycle $bike): string => $bike->typeCode().' '.mb_strtolower($bike->title()),
+            ),
+            'station' => $bikes->sortBy(
+                fn (Bicycle $bike): string => mb_strtolower($bike->station).' '.mb_strtolower($bike->title()),
+            ),
+            'serial' => $bikes->sortBy(fn (Bicycle $bike): string => mb_strtolower($bike->serial)),
             default => $bikes->sortBy(fn (Bicycle $bike): string => mb_strtolower($bike->title())),
         };
 

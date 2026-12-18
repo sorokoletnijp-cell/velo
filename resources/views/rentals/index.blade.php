@@ -10,7 +10,7 @@
                 @if (auth()->user()->isAdmin())
                     Возврат закрывает аренду и рассчитывает стоимость: часы по ставке, VIP — со скидкой, просрочка — с пенёй 1,5 ставки.
                 @else
-                    Здесь показана только история ваших аренд. Оформление и возврат выполняет администратор.
+                    Здесь показана только история ваших аренд. Вы можете арендовать велосипед из каталога; возврат выполняет администратор.
                 @endif
             </p>
         </div>
@@ -23,6 +23,10 @@
             </div>
             @can('manage-rentals')
                 <a class="btn btn--primary" href="{{ route('rentals.create') }}">+ Оформить аренду</a>
+            @else
+                @if (auth()->user()->client)
+                    <a class="btn btn--primary" href="{{ route('rentals.create') }}">Арендовать велосипед</a>
+                @endif
             @endcan
         </div>
     </section>
@@ -43,6 +47,7 @@
                     <th>Клиент</th>
                     <th>Выдан</th>
                     <th>Срок возврата</th>
+                    <th>Осталось</th>
                     <th>Статус</th>
                     <th class="text-right">Стоимость</th>
                     <th></th>
@@ -60,6 +65,13 @@
                         <td>{{ $rental->client?->full_name ?? '—' }}</td>
                         <td>{{ $rental->started_at->format('d.m.Y H:i') }}</td>
                         <td>{{ $rental->due_at->format('d.m.Y H:i') }}</td>
+                        <td>
+                            @if ($rental->isActive())
+                                <span class="{{ $rental->isOverdue() ? 'text-danger' : '' }}">{{ $rental->remainingLabel() }}</span>
+                            @else
+                                —
+                            @endif
+                        </td>
                         <td><span class="badge badge--{{ $rentalStatus->value }}">{{ $rentalStatus->label() }}</span></td>
                         <td class="text-right">
                             {{ $price->total->format() }}

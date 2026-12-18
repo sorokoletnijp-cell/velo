@@ -9,11 +9,15 @@
             <p>{{ $bicycle->describe() }}</p>
         </div>
         <div class="toolbar">
-            @can('manage-rentals')
-                @if ($bicycle->isAvailable())
+            @if ($bicycle->isAvailable())
+                @can('manage-rentals')
                     <a class="btn btn--primary" href="{{ route('rentals.create', ['bicycle_id' => $bicycle->id]) }}">Выдать</a>
-                @endif
-            @endcan
+                @else
+                    @if (auth()->user()->client)
+                        <a class="btn btn--primary" href="{{ route('rentals.create', ['bicycle_id' => $bicycle->id]) }}">Арендовать</a>
+                    @endif
+                @endcan
+            @endif
             @can('manage-bikes')
                 <a class="btn btn--ghost" href="{{ route('bicycles.edit', $bicycle) }}">Редактировать</a>
                 <form method="POST" action="{{ route('bicycles.toggle-maintenance', $bicycle) }}">
