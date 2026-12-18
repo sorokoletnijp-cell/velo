@@ -56,6 +56,10 @@ class AdminAccessTest extends TestCase
     {
         $this->seed();
 
+        $this->assertSame('admin', User::query()->where('email', 'admin@velorent.test')->value('role'));
+        $this->assertSame('operator', User::query()->where('email', 'operator@velorent.test')->value('role'));
+        $this->assertSame('user', User::query()->where('email', 'user@velorent.test')->value('role'));
+
         $this->post('/login', ['email' => 'admin@velorent.test', 'password' => 'password'])
             ->assertRedirect(route('dashboard'));
         $this->assertAuthenticated();

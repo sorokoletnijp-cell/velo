@@ -13,7 +13,7 @@
                 @can('manage-rentals')
                     <a class="btn btn--primary" href="{{ route('rentals.create', ['bicycle_id' => $bicycle->id]) }}">Выдать</a>
                 @else
-                    @if (auth()->user()->client)
+                    @if (auth()->user()->isUser() && auth()->user()->client)
                         <a class="btn btn--primary" href="{{ route('rentals.create', ['bicycle_id' => $bicycle->id]) }}">Арендовать</a>
                     @endif
                 @endcan

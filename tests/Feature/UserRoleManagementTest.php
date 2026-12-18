@@ -4,6 +4,9 @@ declare(strict_types=1);
 
 namespace Tests\Feature;
 
+use App\Models\CityBike;
+use App\Models\Client;
+use App\Models\Rental;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
@@ -161,5 +164,24 @@ class UserRoleManagementTest extends TestCase
         $this->assertSame('Администратор', User::roleLabelFor('admin'));
         $this->assertSame('Оператор', User::roleLabelFor('operator'));
         $this->assertSame('Пользователь', User::roleLabelFor('user'));
+    }
+
+    public function test_operator_cannot_cancel_rentals(): void
+    {
+        $admin = User::factory()->create(['role' => 'admin']);
+        $operator = User::factory()->create(['role' => 'operator']);
+        $client = Client::factory()->create();
+        $bike = CityBike::factory()->create();
+
+        $this->actingAs($admin)->post(route('rentals.store'), [
+            'client_id' => $client->id,
+            'bicycle_id' => $bike->id,
+            'hours' => 2,
+        ])->assertRedirect();
+
+        $rental = Rental::query()->firstOrFail();
+
+        $this->actingAs($operator)->post(route('rentals.return', $rental))->assertForbidden();
+        $this->assertTrue($rental->refresh()->isActive());
     }
 }

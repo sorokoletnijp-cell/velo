@@ -149,6 +149,7 @@ class RentalFlowTest extends TestCase
 
     public function test_overdue_return_charges_penalty(): void
     {
+        $this->travelTo(now()->startOfHour());
         $this->actingAsAdmin();
         $client = Client::factory()->create();
         $bike = CityBike::factory()->create();

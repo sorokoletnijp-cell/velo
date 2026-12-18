@@ -11,14 +11,16 @@
         </div>
         <div class="toolbar">
             <a class="btn btn--ghost" href="{{ route('rentals.index') }}">← К арендам</a>
-            @can('manage-rentals')
-                @if ($rental->isActive())
+            @if ($rental->isActive())
+                @can('cancel-rental', $rental)
                     <form method="POST" action="{{ route('rentals.return', $rental) }}" data-confirm="Закрыть аренду и рассчитать стоимость?">
                         @csrf
-                        <button type="submit" class="btn btn--primary">Вернуть велосипед</button>
+                        <button type="submit" class="btn btn--primary">
+                            {{ auth()->user()->isAdmin() ? 'Закрыть аренду' : 'Отменить аренду' }}
+                        </button>
                     </form>
-                @endif
-            @endcan
+                @endcan
+            @endif
         </div>
     </section>
 

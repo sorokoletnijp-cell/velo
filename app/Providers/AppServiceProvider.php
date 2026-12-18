@@ -84,6 +84,13 @@ class AppServiceProvider extends ServiceProvider
             fn (User $user): bool => $user->isAdmin() || $user->isOperator(),
         );
 
+        // Отменить аренду может администратор (любую) или владелец (свою).
+        Gate::define(
+            'cancel-rental',
+            fn (User $user, Rental $rental): bool => $user->isAdmin()
+                || $rental->client?->user_id === $user->id,
+        );
+
         Route::bind(
             'bicycle',
             fn (string $value) => $this->app->make(BicycleRepositoryInterface::class)->findOrFail((int) $value),

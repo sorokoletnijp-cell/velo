@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Tests\Feature;
 
+use App\Enums\BikeStatus;
 use App\Models\CityBike;
 use App\Models\Client;
 use App\Models\Rental;
@@ -83,11 +84,13 @@ class RolePermissionsTest extends TestCase
             ->assertOk()
             ->assertSee('Мои аренды')
             ->assertSee('Арендовать велосипед')
+            ->assertSee('Отменить аренду')
             ->assertDontSee('Оформить аренду')
             ->assertDontSee('Вернуть');
 
         $this->get(route('rentals.show', $rental))
             ->assertOk()
+            ->assertSee('Отменить аренду')
             ->assertDontSee('Вернуть велосипед');
 
         $this->get(route('rentals.create'))->assertOk();
@@ -194,15 +197,30 @@ class RolePermissionsTest extends TestCase
         $this->assertDatabaseHas('clients', ['id' => $client->id, 'blocked' => false]);
     }
 
-    public function test_regular_user_cannot_return_rentals(): void
+    public function test_regular_user_can_cancel_own_rental(): void
     {
         $user = $this->regularUser();
         $admin = $this->admin();
-        $rental = $this->issueRental($admin, $user->client, CityBike::factory()->create());
+        $bike = CityBike::factory()->create();
+        $rental = $this->issueRental($admin, $user->client, $bike);
+
+        $this->actingAs($user)
+            ->post(route('rentals.return', $rental))
+            ->assertRedirect(route('rentals.show', $rental));
+
+        $this->assertFalse($rental->refresh()->isActive());
+        $this->assertSame(BikeStatus::Available, $bike->refresh()->status);
+    }
+
+    public function test_regular_user_cannot_cancel_another_clients_rental(): void
+    {
+        $user = $this->regularUser();
+        $admin = $this->admin();
+        $otherClient = Client::factory()->create(['phone' => '+7 999 000-00-02']);
+        $rental = $this->issueRental($admin, $otherClient, CityBike::factory()->create());
 
         $this->actingAs($user)->post(route('rentals.return', $rental))->assertForbidden();
 
-        $this->assertDatabaseCount('rentals', 1);
         $this->assertTrue($rental->refresh()->isActive());
     }
 

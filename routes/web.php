@@ -56,14 +56,13 @@ Route::middleware('auth')->group(function (): void {
         Route::get('/rentals/remaining', [RentalController::class, 'remaining'])->name('rentals.remaining');
     });
 
-    // Закрытие аренды по-прежнему только для администратора.
-    Route::middleware('can:manage-rentals')->group(function (): void {
-        Route::post('/rentals/{rental}/return', [RentalController::class, 'returnItem'])
-            ->name('rentals.return');
-    });
-
     Route::get('/rentals', [RentalController::class, 'index'])->name('rentals.index');
     Route::get('/rentals/{rental}', [RentalController::class, 'show'])->name('rentals.show');
+
+    // Отмена/закрытие аренды: администратор — любую, пользователь — только свою.
+    // Права проверяются Gate::define('cancel-rental') в контроллере.
+    Route::post('/rentals/{rental}/return', [RentalController::class, 'returnItem'])
+        ->name('rentals.return');
 
     Route::middleware('can:manage-users')->prefix('admin')->name('admin.')->group(function (): void {
         Route::get('/users', [AdminUserController::class, 'index'])->name('users.index');

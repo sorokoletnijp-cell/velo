@@ -10,7 +10,7 @@
                 @if (auth()->user()->isAdmin())
                     Возврат закрывает аренду и рассчитывает стоимость: часы по ставке, VIP — со скидкой, просрочка — с пенёй 1,5 ставки.
                 @else
-                    Здесь показана только история ваших аренд. Вы можете арендовать велосипед из каталога; возврат выполняет администратор.
+                    Здесь показана только история ваших аренд. Вы можете арендовать велосипед из каталога и отменить свою активную аренду.
                 @endif
             </p>
         </div>
@@ -24,7 +24,7 @@
             @can('manage-rentals')
                 <a class="btn btn--primary" href="{{ route('rentals.create') }}">+ Оформить аренду</a>
             @else
-                @if (auth()->user()->client)
+                @if (auth()->user()->isUser() && auth()->user()->client)
                     <a class="btn btn--primary" href="{{ route('rentals.create') }}">Арендовать велосипед</a>
                 @endif
             @endcan
@@ -82,14 +82,16 @@
                         </td>
                         <td class="text-right">
                             <a class="btn btn--ghost btn--sm" href="{{ route('rentals.show', $rental) }}">Открыть</a>
-                            @can('manage-rentals')
-                                @if ($rental->isActive())
-                                    <form method="POST" action="{{ route('rentals.return', $rental) }}" style="display:inline">
+                            @if ($rental->isActive())
+                                @can('cancel-rental', $rental)
+                                    <form method="POST" action="{{ route('rentals.return', $rental) }}" style="display:inline" data-confirm="Закрыть аренду и рассчитать стоимость?">
                                         @csrf
-                                        <button type="submit" class="btn btn--primary btn--sm">Вернуть</button>
+                                        <button type="submit" class="btn btn--primary btn--sm">
+                                            {{ auth()->user()->isAdmin() ? 'Закрыть аренду' : 'Отменить аренду' }}
+                                        </button>
                                     </form>
-                                @endif
-                            @endcan
+                                @endcan
+                            @endif
                         </td>
                     </tr>
                 @endforeach

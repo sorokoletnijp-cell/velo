@@ -104,4 +104,67 @@ class SelfRentalTest extends TestCase
 
         $this->assertDatabaseCount('rentals', 0);
     }
+
+    public function test_operator_with_client_profile_cannot_rent_for_self(): void
+    {
+        $operator = User::factory()->create(['role' => 'operator']);
+        $operator->client()->create([
+            'full_name' => 'Оператор',
+            'phone' => '+7 999 000-00-03',
+            'tier' => 'standard',
+        ]);
+        $bike = CityBike::factory()->create();
+
+        $this->actingAs($operator)->get(route('rentals.create'))->assertForbidden();
+        $this->actingAs($operator)->post(route('rentals.store'), [
+            'bicycle_id' => $bike->id,
+            'hours' => 1,
+        ])->assertForbidden();
+
+        $this->assertDatabaseCount('rentals', 0);
+    }
+
+    public function test_admin_cannot_self_rent_without_choosing_a_client(): void
+    {
+        $admin = User::factory()->create(['role' => 'admin']);
+        $bike = CityBike::factory()->create();
+
+        $this->actingAs($admin)->post(route('rentals.store'), [
+            'bicycle_id' => $bike->id,
+            'hours' => 1,
+        ])->assertSessionHasErrors('client_id');
+
+        $this->assertDatabaseCount('rentals', 0);
+    }
+
+    public function test_only_regular_user_sees_self_rental_button(): void
+    {
+        $user = $this->userWithClient();
+        $operator = User::factory()->create(['role' => 'operator']);
+        $operator->client()->create([
+            'full_name' => 'Оператор',
+            'phone' => '+7 999 000-00-03',
+            'tier' => 'standard',
+        ]);
+        $admin = User::factory()->create(['role' => 'admin']);
+        CityBike::factory()->create();
+
+        $this->actingAs($user)
+            ->get(route('bicycles.index'))
+            ->assertOk()
+            ->assertSee('Арендовать')
+            ->assertDontSee('Выдать');
+
+        $this->actingAs($operator)
+            ->get(route('bicycles.index'))
+            ->assertOk()
+            ->assertDontSee('Арендовать')
+            ->assertDontSee('Выдать');
+
+        $this->actingAs($admin)
+            ->get(route('bicycles.index'))
+            ->assertOk()
+            ->assertSee('Выдать')
+            ->assertDontSee('Арендовать');
+    }
 }

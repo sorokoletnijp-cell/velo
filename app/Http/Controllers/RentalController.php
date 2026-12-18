@@ -64,14 +64,16 @@ class RentalController extends Controller
         if ($isAdmin) {
             $clients = Client::query()->withCount('activeRentals')->orderBy('full_name')->get();
             $selectedClient = $request->integer('client_id');
-        } else {
-            // Обычный пользователь арендует только для своего клиентского профиля.
+        } elseif ($user->isUser()) {
+            // Арендовать для себя может только обычный пользователь.
             $client = $user->client;
             abort_if($client === null, 403, 'Для самостоятельной аренды нужен клиентский профиль.');
 
             $client->loadCount('activeRentals');
             $clients = collect([$client]);
             $selectedClient = $client->id;
+        } else {
+            abort(403, 'Самостоятельная аренда доступна только обычному пользователю.');
         }
 
         return view('rentals.create', [
@@ -92,10 +94,12 @@ class RentalController extends Controller
 
         if ($user->isAdmin()) {
             $client = Client::query()->findOrFail($request->integer('client_id'));
-        } else {
+        } elseif ($user->isUser()) {
             // client_id из запроса игнорируется: пользователь арендует только на себя.
             $client = $user->client;
             abort_if($client === null, 403, 'Для самостоятельной аренды нужен клиентский профиль.');
+        } else {
+            abort(403, 'Самостоятельная аренда доступна только обычному пользователю.');
         }
 
         try {
@@ -134,6 +138,8 @@ class RentalController extends Controller
 
     public function returnItem(Rental $rental): RedirectResponse
     {
+        Gate::authorize('cancel-rental', $rental);
+
         try {
             $closed = $this->rentals->returnItem($rental);
         } catch (RentalException $exception) {

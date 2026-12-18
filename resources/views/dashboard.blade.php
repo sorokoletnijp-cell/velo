@@ -12,7 +12,7 @@
                 @elseif (auth()->user()->isOperator())
                     <strong>Оператор:</strong> сроки аренд всех пользователей — в разделе «Сроки аренд».
                 @else
-                    <strong>Мои аренды:</strong> здесь показана только ваша история аренд. Вы можете арендовать велосипед из каталога; возврат выполняет администратор.
+                    <strong>Мои аренды:</strong> здесь показана только ваша история аренд. Вы можете арендовать велосипед из каталога и отменить свою активную аренду.
                 @endif
             </p>
         </div>
@@ -20,7 +20,7 @@
             @can('manage-rentals')
                 <a class="btn btn--primary" href="{{ route('rentals.create') }}">Оформить аренду</a>
             @else
-                @if (auth()->user()->client)
+                @if (auth()->user()->isUser() && auth()->user()->client)
                     <a class="btn btn--primary" href="{{ route('rentals.create') }}">Арендовать велосипед</a>
                 @endif
             @endcan
