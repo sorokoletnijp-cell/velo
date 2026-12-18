@@ -17,7 +17,7 @@ layout, компоненты Blade и формы входа/регистраци
 | Фреймворк | Laravel 13.46 (MVC, Eloquent, Blade, Artisan) |
 | База данных | SQLite по умолчанию, MySQL (Laragon/HeidiSQL) — опционально |
 | Фронтенд | Blade + CSS + небольшой JS без сборщика (`public/css`, `public/js`) |
-| Тесты | PHPUnit 12 (95 тестов, 325 проверок) |
+| Тесты | PHPUnit 12 (111 тестов, 382 проверки) |
 | Пакеты | Composer (laravel/framework, phpunit, faker, pint, boost) |
 
 ## Что уже установлено на этом ПК
@@ -70,11 +70,18 @@ start.bat
 ```
 
 Файл `start.bat` запускает встроенный сервер PHP с маршрутизатором `public/router.php`
-на `http://127.0.0.1:8000/`. Вручную то же самое:
+на `http://127.0.0.1:8000/` и одновременно планировщик `php artisan schedule:work`
+для ежечасной отправки писем о сроке аренды. Вручную сервер:
 
 ```powershell
 cd public
 php -S 127.0.0.1:8000 router.php
+```
+
+Если запускаете сервер вручную, планировщик запустите в отдельном терминале:
+
+```powershell
+php artisan schedule:work
 ```
 
 Остановить сервер — `Ctrl+C`.
@@ -83,33 +90,34 @@ php -S 127.0.0.1:8000 router.php
 
 | Роль | Email | Пароль | Возможности |
 | --- | --- | --- | --- |
-| Администратор | `admin@velorent.test` | `password` | полный доступ: каталог, клиенты, аренды, блокировка клиентов, управление ролями |
-| Оператор | `operator@velorent.test` | `password` | главная роль: доступ к разделу «Пользователи» и смена ролей всех, включая администраторов; роль `operator` через форму не назначается; бизнес-данными не управляет |
-| Пользователь | `user@velorent.test` | `password` | просмотр каталога и **только своих аренд** + редактирование профиля; раздел «Клиенты» скрыт |
+| Администратор | `admin@velorent.test` | `password` | полный доступ: каталог, клиенты, аренды, блокировка клиентов, управление ролями, вкладка «Сроки аренд» |
+| Оператор | `operator@velorent.test` | `password` | главная роль: раздел «Пользователи», смена ролей всех, включая администраторов, и вкладка «Сроки аренд» всех пользователей; роль `operator` через форму не назначается; бизнес-данными не управляет |
+| Пользователь | `user@velorent.test` | `password` | каталог, **самостоятельная аренда велосипеда**, только свои аренды и профиль; раздел «Клиенты» скрыт |
 
-Демо-пользователь привязан к клиентскому профилю «Анна Смирнова», поэтому в его разделе
-«Мои аренды» видна только история Анны.
+Демо-пользователь привязан к клиентскому профилю «Анна Смирнова», поэтому он может
+самостоятельно арендовать велосипеды, а в разделе «Мои аренды» видит только историю Анны.
 
 Обычный пользователь **не может**:
 - видеть раздел «Клиенты» и список клиентов (страница возвращает 403, пункт меню скрыт);
-- видеть чужие аренды — список, карточка аренды, история велосипеда и обзор показывают только его аренды;
+- видеть чужие аренды и чужие сроки аренды — список, карточка, история велосипеда и обзор показывают только его аренды;
 - создавать, редактировать и удалять велосипедов и клиентов;
 - переводить велосипед на обслуживание и обратно;
 - блокировать/разблокировать клиентов;
-- оформлять, возвращать/закрывать аренды;
-- открывать раздел «Пользователи».
+- оформлять аренду на другого клиента;
+- возвращать/закрывать аренды;
+- открывать разделы «Пользователи» и «Сроки аренд».
 
 Эти действия скрыты в интерфейсе через `@can` и дополнительно запрещены на сервере
-middleware `can:manage-bikes`, `can:manage-clients`, `can:manage-rentals`, `can:manage-users`
-и Gate `view-rental` (чужая аренда — 403).
+middleware `can:manage-bikes`, `can:manage-clients`, `can:manage-rentals`, `can:manage-users`,
+`can:view-rental-deadlines` и Gate `view-rental` (чужая аренда — 403).
 
 ### Роли и управление ими
 
 | Роль | Что может |
 | --- | --- |
-| `operator` | главная роль: видит список пользователей и меняет роль **любого другого пользователя, включая администраторов**; не может назначить роль `operator` и не меняет свою роль |
-| `admin` | операции с каталогом, клиентами и арендами; меняет роли пользователей и других администраторов; не может менять роль оператора, назначать `operator` и менять свою роль |
-| `user` | просмотр каталога, только своих аренд и профиля; клиенты и чужие аренды скрыты |
+| `operator` | главная роль: видит список пользователей, меняет роль **любого другого пользователя, включая администраторов**, и видит вкладку «Сроки аренд» всех пользователей; не может назначить роль `operator` и не меняет свою роль |
+| `admin` | операции с каталогом, клиентами и арендами, вкладка «Сроки аренд»; меняет роли пользователей и других администраторов; не может менять роль оператора, назначать `operator` и менять свою роль |
+| `user` | каталог, самостоятельная аренда велосипеда, только свои аренды и профиль; клиенты и чужие аренды скрыты |
 
 - Управление ролями находится в `/admin/users` и доступно администратору и оператору.
 - Роль меняется через форму в таблице пользователей: `PATCH /admin/users/{user}/role`.
@@ -124,6 +132,53 @@ middleware `can:manage-bikes`, `can:manage-clients`, `can:manage-rentals`, `can:
 
 Новый пользователь, зарегистрированный через форму регистрации, получает роль `user`
 и клиентский профиль (`clients.user_id`), привязанный к этому аккаунту.
+
+### Самостоятельная аренда пользователя
+
+- В каталоге и на странице велосипеда у обычного пользователя есть кнопка **«Арендовать»**,
+  а на обзоре и в разделе аренд — **«Арендовать велосипед»**.
+- Форма `/rentals/create` для пользователя фиксирует клиента по его профилю:
+  `client_id` из запроса игнорируется, подставить чужого клиента нельзя.
+- Сервер проверяет доступность велосипеда, лимит тарифа, блокировку клиента и заряд
+  электровелосипеда через `RentalService`.
+- Возврат и закрытие аренды по-прежнему выполняет только администратор
+  (`POST /rentals/{rental}/return`, `can:manage-rentals`).
+- Оператор без клиентского профиля не может оформить аренду (403).
+
+### Сортировка каталога
+
+В выпадающем списке `/bicycles` доступны варианты:
+
+- название (А–Я / Я–А);
+- ставка (сначала дешёвые / сначала дорогие);
+- год выпуска (сначала новые / сначала старые);
+- свободные велосипеды сначала;
+- по типу, пункту проката и серийному номеру.
+
+Сортировка реализована в `EloquentBicycleRepository::search()` и передаётся параметром `sort`.
+
+### Сроки аренд и письма
+
+- Вкладка **«Сроки аренд»** (`/rentals/remaining`) доступна администратору и оператору.
+  Она показывает все активные аренды, клиента, email пользователя, срок возврата, статус
+  и оставшееся время (`Rental::remainingLabel()`, `Rental::remainingHours()`).
+- Команда `php artisan rentals:notify-remaining` отправляет каждому пользователю с активной
+  арендой письмо, сколько часов и минут осталось до возврата (или на сколько просрочено).
+  Письма уходят только клиентам, привязанным к аккаунту `users` через `clients.user_id`.
+- Команда зарегистрирована в планировщике (`routes/console.php`) и запускается каждый час:
+  `Schedule::command('rentals:notify-remaining')->hourly()`.
+- `start.bat` автоматически запускает `php artisan schedule:work`; при ручном запуске сервера
+  запустите планировщик отдельно.
+- Проверить письма вручную:
+
+```powershell
+php artisan rentals:notify-remaining
+```
+
+- По умолчанию в `.env` стоит `MAIL_MAILER=log`: письма пишутся в
+  `storage/logs/laravel.log`. Для реальной отправки настройте SMTP в `.env`
+  (`MAIL_MAILER=smtp`, `MAIL_HOST`, `MAIL_PORT`, `MAIL_USERNAME`, `MAIL_PASSWORD`)
+  и укажите реальный email в профиле пользователя.
 
 ### Демонстрационные данные
 
@@ -153,7 +208,7 @@ DB_PASSWORD=
 php vendor/bin/phpunit
 ```
 
-Ожидаемый результат: `OK (95 tests, 325 assertions)`.
+Ожидаемый результат: `OK (111 tests, 382 assertions)`.
 
 Покрытие:
 
@@ -169,6 +224,10 @@ php vendor/bin/phpunit
 | tests/Feature/BicycleManagementTest.php | CRUD велосипедов, валидация, фото, обслуживание, права |
 | tests/Feature/ClientManagementTest.php | CRUD клиентов, телефон, блокировка, удаление |
 | tests/Feature/RentalFlowTest.php | выдача, лимиты, VIP-скидка, возврат, пеня, ошибки |
+| tests/Feature/SelfRentalTest.php | пользователь арендует только для себя, чужого клиента подставить нельзя |
+| tests/Feature/RentalDeadlinesTest.php | вкладка «Сроки аренд» для админа и оператора, запрет пользователю |
+| tests/Feature/RentalReminderTest.php | ежечасная команда и письмо с оставшимися часами |
+| tests/Feature/CatalogSortingTest.php | расширенные сортировки каталога |
 | tests/Unit/MoneyTest.php | денежный объект-значение |
 | tests/Unit/PricingTest.php | часы, скидка, пеня, декораторы |
 | tests/Unit/RentalPolicyTest.php | политики тарифов, блокировка, заряд |
@@ -177,6 +236,7 @@ php vendor/bin/phpunit
 
 ```text
 app/
+├── Console/Commands/      SendRentalRemainingNotifications (rentals:notify-remaining)
 ├── Enums/                 BikeStatus, ClientTier, RentalStatus
 ├── Events/                RentalOpened, RentalClosed
 ├── Exceptions/            RentalException и наследники
@@ -191,6 +251,7 @@ app/
 ├── Listeners/             журналирование событий аренды
 ├── Models/                Bicycle (abstract), CityBike, MountainBike, EBike, Client, Rental, User
 │   └── Concerns/          HasAvailability (типаж состояния)
+├── Notifications/         RentalRemainingNotification (письмо о сроке аренды)
 ├── Observers/             BicycleObserver, RentalObserver
 ├── Policies/              RentalPolicyInterface, StandardPolicy, VipPolicy, PolicyFactory
 ├── Pricing/               PriceCalculatorInterface, декораторы Base/Discount/LateFee
@@ -211,14 +272,15 @@ resources/views/
 ├── components/            компоненты Breeze (кнопки, поля, модальные окна и т.д.)
 ├── auth/                  login, register, forgot-password, reset-password, confirm-password, verify-email
 ├── profile/               edit + partials
-├── admin/users/           список пользователей (админ)
-├── bicycles/, clients/, rentals/, dashboard, welcome
+├── admin/users/           список пользователей и смена ролей
+├── bicycles/, clients/, rentals/ (в т.ч. remaining), dashboard, welcome
 routes/web.php             маршруты приложения
 routes/auth.php            Breeze-маршруты аутентификации
+routes/console.php         планировщик ежечасных писем
 public/css/app.css         стили
 public/js/app.js           динамические поля типа, предпросмотр стоимости, подтверждения
 public/router.php          маршрутизатор встроенного сервера PHP
-start.bat                  запуск сервера
+start.bat                  запуск сервера и планировщика
 tests/                     PHPUnit: Unit + Feature
 ```
 
@@ -250,7 +312,8 @@ tests/                     PHPUnit: Unit + Feature
 | События моделей | `BicycleObserver`, `RentalObserver` |
 | События и слушатели | `RentalOpened` / `RentalClosed` → `LogRentalOpened` / `LogRentalClosed` |
 | Middleware | `auth` на рабочих маршрутах, `guest` для входа/регистрации, `can:manage-users` для админ-раздела |
-| Авторизация | `Gate::define('manage-bikes' / 'manage-clients' / 'manage-rentals' / 'manage-users' / 'update-role' / 'assign-role' / 'view-rental', ...)`, middleware `can:*`, `@can`, роли `admin`/`operator`/`user` и привязка `User` ↔ `Client` |
+| Авторизация | `Gate::define('manage-bikes' / 'manage-clients' / 'manage-rentals' / 'manage-users' / 'update-role' / 'assign-role' / 'view-rental' / 'view-rental-deadlines', ...)`, middleware `can:*`, `@can`, роли `admin`/`operator`/`user` и привязка `User` ↔ `Client` |
+| Планировщик и уведомления | `routes/console.php`, `app/Console/Commands`, `RentalRemainingNotification`, `Rental::remainingLabel()`, `php artisan schedule:work` |
 | Аутентификация | Breeze-структура: `routes/auth.php`, `Auth\*`, сессии, восстановление пароля, подтверждение email |
 | Запросы и ответы | FormRequest (валидация, сообщения), редиректы и flash-сообщения |
 | Провайдеры и DI | `AppServiceProvider`: привязки репозитория и калькулятора, singleton, Gate |
@@ -310,7 +373,7 @@ tests/                     PHPUnit: Unit + Feature
 | POST | `/logout` | выход |
 | GET | `/dashboard` | сводка |
 | GET | `/profile`, POST/PATCH/DELETE | профиль, смена данных, удаление аккаунта |
-| GET | `/bicycles` | каталог, фильтры `type`, `q`, `sort` (всем авторизованным) |
+| GET | `/bicycles` | каталог, фильтры `type`, `q`, расширенная сортировка `sort` (всем авторизованным) |
 | GET/POST | `/bicycles/create`, `/bicycles` | форма и создание (только админ) |
 | GET | `/bicycles/{bicycle}` | просмотр (всем авторизованным) |
 | GET/PUT/DELETE | `/bicycles/{bicycle}/edit`, `/bicycles/{bicycle}` | изменение, удаление (только админ) |
@@ -320,7 +383,8 @@ tests/                     PHPUnit: Unit + Feature
 | GET/PUT/DELETE | `/clients/{client}/edit`, `/clients/{client}` | изменение, удаление (только админ) |
 | POST | `/clients/{client}/toggle-block` | блокировка/разблокировка (только админ) |
 | GET | `/rentals` | список аренд: админу — все, пользователю — только свои |
-| GET/POST | `/rentals/create`, `/rentals` | форма и оформление аренды (только админ) |
+| GET/POST | `/rentals/create`, `/rentals` | оформление аренды: админ выбирает клиента, пользователь арендует только на себя |
+| GET | `/rentals/remaining` | сроки всех активных аренд (администратор и оператор) |
 | GET | `/rentals/{rental}` | карточка аренды: админу — любая, пользователю — только своя (иначе 403) |
 | POST | `/rentals/{rental}/return` | возврат и расчёт стоимости (только админ) |
 | GET | `/admin/users` | список пользователей и смена ролей (администратор и оператор) |

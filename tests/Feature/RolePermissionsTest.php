@@ -47,11 +47,12 @@ class RolePermissionsTest extends TestCase
         return Rental::query()->latest('id')->firstOrFail();
     }
 
-    public function test_regular_user_sees_read_only_pages_without_admin_controls(): void
+    public function test_regular_user_sees_catalog_and_own_history_without_admin_controls(): void
     {
         $user = $this->regularUser();
         $admin = $this->admin();
         $bike = CityBike::factory()->create();
+        CityBike::factory()->create();
         $rental = $this->issueRental($admin, $user->client, $bike);
 
         $this->actingAs($user);
@@ -59,12 +60,15 @@ class RolePermissionsTest extends TestCase
         $this->get(route('dashboard'))
             ->assertOk()
             ->assertSee('Мои аренды')
+            ->assertSee('Арендовать велосипед')
             ->assertDontSee('Оформить аренду')
             ->assertDontSee('Добавить велосипед')
-            ->assertDontSee('Клиенты');
+            ->assertDontSee('Клиенты')
+            ->assertDontSee('Сроки аренд');
 
         $this->get(route('bicycles.index'))
             ->assertOk()
+            ->assertSee('Арендовать')
             ->assertDontSee('Добавить велосипед')
             ->assertDontSee('Выдать')
             ->assertDontSee('Клиенты');
@@ -78,12 +82,15 @@ class RolePermissionsTest extends TestCase
         $this->get(route('rentals.index'))
             ->assertOk()
             ->assertSee('Мои аренды')
+            ->assertSee('Арендовать велосипед')
             ->assertDontSee('Оформить аренду')
             ->assertDontSee('Вернуть');
 
         $this->get(route('rentals.show', $rental))
             ->assertOk()
             ->assertDontSee('Вернуть велосипед');
+
+        $this->get(route('rentals.create'))->assertOk();
     }
 
     public function test_regular_user_sees_only_own_rentals_and_no_clients(): void
@@ -187,26 +194,23 @@ class RolePermissionsTest extends TestCase
         $this->assertDatabaseHas('clients', ['id' => $client->id, 'blocked' => false]);
     }
 
-    public function test_regular_user_cannot_issue_or_return_rentals(): void
+    public function test_regular_user_cannot_return_rentals(): void
     {
         $user = $this->regularUser();
         $admin = $this->admin();
         $rental = $this->issueRental($admin, $user->client, CityBike::factory()->create());
-        $client = Client::factory()->create();
-        $bike = CityBike::factory()->create();
 
-        $this->actingAs($user);
-
-        $this->get(route('rentals.create'))->assertForbidden();
-        $this->post(route('rentals.store'), [
-            'client_id' => $client->id,
-            'bicycle_id' => $bike->id,
-            'hours' => 2,
-        ])->assertForbidden();
-        $this->post(route('rentals.return', $rental))->assertForbidden();
+        $this->actingAs($user)->post(route('rentals.return', $rental))->assertForbidden();
 
         $this->assertDatabaseCount('rentals', 1);
         $this->assertTrue($rental->refresh()->isActive());
+    }
+
+    public function test_regular_user_cannot_view_rental_deadlines_tab(): void
+    {
+        $this->actingAs($this->regularUser())
+            ->get(route('rentals.remaining'))
+            ->assertForbidden();
     }
 
     public function test_regular_user_cannot_open_admin_section(): void
